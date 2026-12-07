@@ -1,3 +1,7 @@
 node_modules/
 dist/
 *.tsbuildinfo
+
+# Reference materials and release artifacts live in Google Drive, not the public repo
+01_Reference_Schedules/
+05_Releases/
