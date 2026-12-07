@@ -58,9 +58,13 @@
  ✓ src/engine/engine.test.ts > overlays (breakfast, lunch waves, recess…) > applies only to selected groups and weekdays
  ✓ src/engine/engine.test.ts > overlays (breakfast, lunch waves, recess…) > lunch overlays count in cafeteria capacity checks
  ✓ src/engine/engine.test.ts > overlays (breakfast, lunch waves, recess…) > old models without overlays import cleanly
+ ✓ src/engine/engine.test.ts > typed and keyboard time edits > typing a new end time changes duration and shifts later blocks
+ ✓ src/engine/engine.test.ts > typed and keyboard time edits > typing a later start adds passing time before the block; earlier than previous end is refused
+ ✓ src/engine/engine.test.ts > typed and keyboard time edits > first block moves the day start; locked block moves its anchor
+ ✓ src/engine/engine.test.ts > typed and keyboard time edits > nudge keeps length and respects the previous block
 
  Test Files  2 passed (2)
-      Tests  57 passed (57)
-   Start at  21:16:20
-   Duration  533ms (transform 193ms, setup 0ms, collect 279ms, tests 33ms, environment 0ms, prepare 258ms)
+      Tests  61 passed (61)
+   Start at  21:36:42
+   Duration  553ms (transform 193ms, setup 0ms, collect 288ms, tests 36ms, environment 0ms, prepare 281ms)
 

@@ -6,7 +6,7 @@ import * as E from '../engine/edit';
 import { cycleDayLabel } from '../engine/cycles';
 import { Timeline, type TimelineColumn } from './Timeline';
 import { Inspector, TimeField } from './Inspector';
-import { IssueList, ScaleControl, StatusPill } from './common';
+import { IssueList, Modal, ScaleControl, StatusPill } from './common';
 
 const QUICK: { label: string; kind: BlockKind; dur: number }[] = [
   { label: 'Class', kind: 'class', dur: 50 },
@@ -76,31 +76,79 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
   const block = t.blocks.find((b) => b.id === selected) ?? null;
   const rblock = resolved.blocks.find((b) => b.id === selected);
 
-  // keyboard alternatives to drag
+  const [editing, setEditing] = useState<{ col: string; blockId: string; field: 'label' | 'time' } | null>(null);
+  const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    if (!toast) return;
+    const h = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(h);
+  }, [toast]);
+
+  const applyTimes = (id: string, start: number, end: number) => {
+    const r = E.setBlockTimes(t, id, start, end, model.settings.defaultPassing);
+    if (r.error) setToast({ text: r.error, err: true });
+    else onChange(r.template);
+  };
+  const deleteSelected = (id: string, idx: number) => {
+    const label = t.blocks[idx].label;
+    onChange(E.removeBlock(t, id));
+    const next = t.blocks[idx + 1] ?? t.blocks[idx - 1];
+    setSelected(next && next.id !== id ? next.id : null);
+    setToast({ text: `Deleted "${label}". Ctrl+Z to undo.` });
+  };
+
+  // Keyboard commands (alternatives to mouse and drag). Ignored while typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
-      if (!selected) return;
+      const el = e.target as HTMLElement;
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) || el.isContentEditable) return;
+      if (e.key === '?' ) { e.preventDefault(); setHelp((h) => !h); return; }
+      if (e.key === 'Escape') { if (help) setHelp(false); else setSelected(null); return; }
+      if (!t.blocks.length) return;
+      if (!selected) {
+        if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+          e.preventDefault();
+          setSelected((e.key === 'ArrowUp' || e.key === 'End' ? t.blocks[t.blocks.length - 1] : t.blocks[0]).id);
+        }
+        return;
+      }
       const idx = t.blocks.findIndex((b) => b.id === selected);
       if (idx < 0) return;
       const b = t.blocks[idx];
       const step = e.shiftKey ? 1 : 5;
-      if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); onChange(E.moveBlock(t, selected, idx - 1)); }
-      else if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); onChange(E.moveBlock(t, selected, idx + 1)); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); setSelected(t.blocks[Math.max(0, idx - 1)].id); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); setSelected(t.blocks[Math.min(t.blocks.length - 1, idx + 1)].id); }
-      else if (e.key === '+' || e.key === '=') { e.preventDefault(); onChange(E.resizeBlock(t, selected, b.duration + step)); }
-      else if (e.key === '-' || e.key === '_') { e.preventDefault(); onChange(E.resizeBlock(t, selected, Math.max(0, b.duration - step))); }
-      else if (e.key === 'Delete') { e.preventDefault(); onChange(E.removeBlock(t, selected)); setSelected(null); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); onChange(E.duplicateBlock(t, selected)); }
-      else if (e.key.toLowerCase() === 'l' && !e.ctrlKey) {
+      const k = e.key;
+      const col = columns[0].key;
+      if (e.altKey && k === 'ArrowUp') { e.preventDefault(); onChange(E.moveBlock(t, selected, idx - 1)); }
+      else if (e.altKey && k === 'ArrowDown') { e.preventDefault(); onChange(E.moveBlock(t, selected, idx + 1)); }
+      else if (k === 'ArrowUp') { e.preventDefault(); setSelected(t.blocks[Math.max(0, idx - 1)].id); }
+      else if (k === 'ArrowDown') { e.preventDefault(); setSelected(t.blocks[Math.min(t.blocks.length - 1, idx + 1)].id); }
+      else if (k === 'Home') { e.preventDefault(); setSelected(t.blocks[0].id); }
+      else if (k === 'End') { e.preventDefault(); setSelected(t.blocks[t.blocks.length - 1].id); }
+      else if (k === 'Enter' || k === 'F2') { e.preventDefault(); setEditing({ col, blockId: selected, field: 'label' }); }
+      else if (k.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setEditing({ col, blockId: selected, field: 'time' }); }
+      else if (k === '+' || k === '=') { e.preventDefault(); onChange(E.resizeBlock(t, selected, b.duration + step)); }
+      else if (k === '-' || k === '_') { e.preventDefault(); onChange(E.resizeBlock(t, selected, Math.max(0, b.duration - step))); }
+      else if (k === ']' || k === '}' || (e.altKey && k === 'ArrowRight')) {
+        e.preventDefault();
+        const r = E.nudgeBlock(t, selected, step, model.settings.defaultPassing);
+        if (r.error) setToast({ text: r.error, err: true }); else onChange(r.template);
+      }
+      else if (k === '[' || k === '{' || (e.altKey && k === 'ArrowLeft')) {
+        e.preventDefault();
+        const r = E.nudgeBlock(t, selected, -step, model.settings.defaultPassing);
+        if (r.error) setToast({ text: r.error, err: true }); else onChange(r.template);
+      }
+      else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); deleteSelected(selected, idx); }
+      else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'd') { e.preventDefault(); onChange(E.duplicateBlock(t, selected)); }
+      else if (k.toLowerCase() === 'l' && !e.ctrlKey && !e.metaKey) {
         onChange(b.locked ? E.unlockBlock(t, selected) : E.lockBlock(t, selected, model.settings.defaultPassing));
+        setToast({ text: b.locked ? `Unlocked "${b.label}"` : `Locked "${b.label}" at its current start` });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected, t, onChange, model.settings.defaultPassing]);
+  });
 
   const insertAt = (kind: BlockKind, label: string, dur: number) => {
     const idx = selected ? t.blocks.findIndex((b) => b.id === selected) + 1 : t.blocks.length;
@@ -140,14 +188,23 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
             onSelect={(_, id) => setSelected(id)}
             onResizeCommit={(_, id, d) => onChange(E.resizeBlock(t, id, d))}
             onMoveCommit={(_, id, to) => onChange(E.moveBlock(t, id, to))}
+            editing={editing}
+            onStartEdit={(col, id, field) => { setSelected(id); setEditing({ col, blockId: id, field }); }}
+            onRename={(_, id, label) => onChange(E.updateBlock(t, id, { label }))}
+            onSetTimes={(_, id, s, e) => applyTimes(id, s, e)}
+            onEndEdit={() => setEditing(null)}
             severityByBlock={sev}
             colWidth={columns.length > 3 ? 150 : 230}
           />
         </div>
         <p className="muted small help">
-          Click a block to edit it. Drag the bottom edge to resize (5-min steps, Shift = 1 min), drag the body to reorder.
-          Keyboard: ↑/↓ select · Alt+↑/↓ reorder · +/− resize (Shift = 1 min) · L lock · Ctrl+D duplicate · Del delete · Ctrl+Z/Ctrl+Y undo/redo.
+          Click a block to select it, double-click its name to rename or its times to retype them. Drag the bottom edge to resize, drag the body to reorder.
+          Keyboard: <kbd>↑</kbd><kbd>↓</kbd> select · <kbd>F2</kbd>/<kbd>Enter</kbd> rename · <kbd>T</kbd> type times · <kbd>+</kbd><kbd>−</kbd> end time ·
+          <kbd>[</kbd><kbd>]</kbd> move start · <kbd>Del</kbd> delete · <kbd>?</kbd> all shortcuts{' '}
+          <button className="link" onClick={() => setHelp(true)}>show all</button>
         </p>
+        {toast && <div className={`toast ${toast.err ? 'err' : ''}`} role="status">{toast.text}</div>}
+        {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       </div>
       <aside className="editor-side">
         {block ? (
@@ -174,5 +231,40 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
         )}
       </aside>
     </div>
+  );
+}
+
+const SHORTCUTS: [string[], string][] = [
+  [['↑', '↓'], 'Select previous / next block (Home / End = first / last)'],
+  [['Tab'], 'Move focus between blocks (selects them)'],
+  [['F2'], 'Rename the selected block (also Enter, or double-click its name)'],
+  [['T'], 'Type new start and end times (or double-click the times on the block)'],
+  [['+', '−'], 'Make the block 5 min longer / shorter — later blocks move with it'],
+  [['[', ']'], 'Move the block 5 min earlier / later, keeping its length (also Alt + ← / →)'],
+  [['Shift'], 'Hold with + − [ ] for 1-minute steps'],
+  [['Alt', '↑ / ↓'], 'Move the block up / down in the order'],
+  [['L'], 'Lock / unlock the start time (hard anchor)'],
+  [['Ctrl', 'D'], 'Duplicate the block'],
+  [['Del'], 'Delete the block (also Backspace); Ctrl+Z brings it back'],
+  [['Ctrl', 'Z'], 'Undo  ·  Ctrl+Y redo'],
+  [['Esc'], 'Cancel editing / clear selection'],
+  [['?'], 'Show or hide this list'],
+];
+
+function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Keyboard shortcuts — Day builder" onClose={onClose}>
+      <div className="kbd-help">
+        <table>
+          <tbody>
+            {SHORTCUTS.map(([keys, what]) => (
+              <tr key={what}><td>{keys.map((k) => <kbd key={k}>{k}</kbd>)}</td><td>{what}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted small">Typed times use school-style clock times: "9:10", "1:20" (afternoon). "13:20" and "1:20 pm" also work.
+          A block can't be moved to start before the previous one ends — shorten that block first, or lock this one.</p>
+      </div>
+    </Modal>
   );
 }

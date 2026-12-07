@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DayTemplate, Model } from './types';
 import { hm, fmt24, subtractIntervals, addDays, weekday } from './time';
 import { layoutBlocks, resolveTemplate, resolveDate, netInstruction } from './resolve';
-import { resizeBlock, setPassing, moveBlock, splitBlock, duplicateBlock, lockBlock, insertBlock, newBlock, removeBlock } from './edit';
+import { resizeBlock, setPassing, moveBlock, splitBlock, duplicateBlock, lockBlock, insertBlock, newBlock, removeBlock, setBlockTimes, nudgeBlock } from './edit';
 import { cycleDayOn } from './cycles';
 import { cafeteriaIssues, modelIssues, teacherIssues } from './validate';
 import { classTotals, resolveAllGroups } from './reports';
@@ -388,5 +388,38 @@ describe('overlays (breakfast, lunch waves, recess…)', () => {
     const r = parseImport(JSON.stringify(m));
     expect(r.errors).toEqual([]);
     expect(r.model!.overlays).toEqual([]);
+  });
+});
+
+describe('typed and keyboard time edits', () => {
+  it('typing a new end time changes duration and shifts later blocks', () => {
+    const { t } = simpleDay(0);
+    const r = setBlockTimes(t, 'b', hm(8, 50), hm(9, 50), 0);
+    expect(r.error).toBeUndefined();
+    expect(starts(r.template, 0)).toEqual(['08:00', '08:50', '09:50', '10:40']);
+  });
+  it('typing a later start adds passing time before the block; earlier than previous end is refused', () => {
+    const { t } = simpleDay(0);
+    const later = setBlockTimes(t, 'c', hm(9, 45), hm(10, 35), 0);
+    expect(later.template.blocks[2].passingBefore).toBe(5);
+    expect(starts(later.template, 0)).toEqual(['08:00', '08:50', '09:45', '10:35']);
+    const bad = setBlockTimes(t, 'c', hm(9, 30), hm(10, 20), 0);
+    expect(bad.error).toContain("can't start before");
+    expect(bad.template).toBe(t); // nothing silently compressed
+  });
+  it('first block moves the day start; locked block moves its anchor', () => {
+    const { t } = simpleDay(0);
+    expect(setBlockTimes(t, 'a', hm(8, 30), hm(9, 20), 0).template.dayStart).toBe(hm(8, 30));
+    const locked = lockBlock(t, 'c', 0);
+    const r = setBlockTimes(locked, 'c', hm(9, 30), hm(10, 0), 0);
+    expect(r.template.blocks[2].anchorStart).toBe(hm(9, 30));
+    expect(r.template.blocks[2].duration).toBe(30);
+  });
+  it('nudge keeps length and respects the previous block', () => {
+    const { t } = simpleDay(0);
+    const r = nudgeBlock(t, 'c', 5, 0);
+    expect(durs(r.template, 0)).toEqual([50, 50, 50, 50]);
+    expect(starts(r.template, 0)[2]).toBe('09:45');
+    expect(nudgeBlock(t, 'c', -5, 0).error).toBeDefined();
   });
 });

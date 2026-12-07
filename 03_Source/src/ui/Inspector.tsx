@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { BlockContent, BlockKind, DayTemplate, EmbeddedActivity, Model, ResolvedBlock, TemplateBlock, ValidationIssue } from '../engine/types';
 import { BLOCK_KINDS } from '../engine/types';
 import { fmt24, fmtRange, parseTime } from '../engine/time';
@@ -54,6 +55,12 @@ export function Inspector({ model, template: t, block: b, resolved: r, issues, o
   const set = (patch: Partial<TemplateBlock>) => onChange(E.updateBlock(t, b.id, patch));
   const setContent = (c: BlockContent) => set({ content: c });
   const cycle = b.content.mode === 'rotation' ? model.cycles.find((c) => c.id === (b.content as { cycleId: string }).cycleId) : undefined;
+  const [timeErr, setTimeErr] = useState('');
+  const setTimes = (start: number, end: number) => {
+    const r = E.setBlockTimes(t, b.id, start, end, model.settings.defaultPassing);
+    setTimeErr(r.error ?? '');
+    if (!r.error) onChange(r.template);
+  };
 
   return (
     <div className="inspector" aria-label="Block properties">
@@ -77,6 +84,8 @@ export function Inspector({ model, template: t, block: b, resolved: r, issues, o
             {BLOCK_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
           </select>
         </label>
+        {r && <TimeField label="Starts" value={r.start} onChange={(v) => setTimes(v, v + (r.end - r.start))} />}
+        {r && <TimeField label="Ends" value={r.end} onChange={(v) => setTimes(r.start, v)} />}
         <NumberField label="Duration" suffix="min" value={b.duration} onChange={(v) => onChange(E.resizeBlock(t, b.id, v ?? 0))} id="dur-input" />
         <label className="field">
           <span>Passing before</span>
@@ -88,6 +97,8 @@ export function Inspector({ model, template: t, block: b, resolved: r, issues, o
           </span>
         </label>
       </div>
+
+      {timeErr && <p className="bad small">{timeErr}</p>}
 
       <fieldset>
         <legend>Hard anchor</legend>

@@ -125,3 +125,47 @@ export function shiftedSequence(classIds: string[], slotIndex: number, cycleLeng
   const n = classIds.length;
   return Array.from({ length: cycleLength }, (_, d) => ({ classId: n ? classIds[(slotIndex + d) % n] : null }));
 }
+
+/**
+ * Set a block's start and end clock times directly (typed or nudged from the keyboard).
+ * - End time changes the duration; later blocks shift as usual.
+ * - Locked blocks: the anchor moves to the new start.
+ * - First block: the day start moves.
+ * - Otherwise the start is reached by changing the passing time before the block. A start earlier than
+ *   the previous block's end is refused (it would require silently shortening another class).
+ */
+export function setBlockTimes(
+  t: DayTemplate, id: string, start: number, end: number, defaultPassing: number,
+): { template: DayTemplate; error?: string } {
+  const i = t.blocks.findIndex((b) => b.id === id);
+  if (i < 0) return { template: t, error: 'Block not found.' };
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return { template: t, error: 'Enter valid times.' };
+  if (end < start) return { template: t, error: 'End time must be after the start time.' };
+  const b = t.blocks[i];
+  const duration = Math.round(end - start);
+  if (b.locked) {
+    return { template: updateBlock(t, id, { anchorStart: Math.round(start), duration }) };
+  }
+  if (i === 0) {
+    return { template: { ...updateBlock(t, id, { duration }), dayStart: Math.round(start) } };
+  }
+  const { slots } = layoutBlocks(t, defaultPassing);
+  const prevEnd = slots[i].start - slots[i].passingBefore;
+  const gap = Math.round(start - prevEnd);
+  if (gap < 0) {
+    const prev = t.blocks[i - 1];
+    return {
+      template: t,
+      error: `"${b.label}" can't start before "${prev.label}" ends (${Math.floor(prevEnd / 60) % 12 || 12}:${String(prevEnd % 60).padStart(2, '0')}). Shorten "${prev.label}" first, or lock this block.`,
+    };
+  }
+  return { template: updateBlock(t, id, { passingBefore: gap, duration }) };
+}
+
+/** Move a block's start by `delta` minutes keeping its length (keyboard nudge). */
+export function nudgeBlock(t: DayTemplate, id: string, delta: number, defaultPassing: number) {
+  const { slots } = layoutBlocks(t, defaultPassing);
+  const s = slots.find((x) => x.id === id);
+  if (!s) return { template: t, error: 'Block not found.' };
+  return setBlockTimes(t, id, s.start + delta, s.end + delta, defaultPassing);
+}

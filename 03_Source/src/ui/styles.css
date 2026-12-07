@@ -226,3 +226,20 @@ details summary { cursor: pointer; font-size: 12px; color: var(--accent); margin
 .ov-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; border: 1px solid rgba(0,0,0,.3); }
 .overlay-ed { border: 1px solid #eceae5; border-radius: 8px; padding: 8px; margin: 8px 0; }
 @media print { .tl-overlay, .tl-overlay-tag { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* inline editing on blocks */
+.tl-time-click { cursor: text; }
+.tl-time-click:hover, .tl-label b:hover { text-decoration: underline dotted; }
+.tl-edit-wrap { position: relative; z-index: 9; }
+.tl-edit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; background: #fff; padding: 2px 3px; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.25); color: #141414; }
+.tl-edit input { font-size: 12px; padding: 1px 4px; max-width: 150px; }
+.tl-edit.time input { width: 52px; }
+.tl-edit-hint { font-size: 10px; color: var(--muted); width: 100%; }
+.tl-edit-err { font-size: 10px; color: var(--err); width: 100%; }
+.tl-marker .tl-edit { position: absolute; left: 4px; top: -12px; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #2b2b2b; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; z-index: 60; box-shadow: 0 6px 18px rgba(0,0,0,.3); max-width: 80vw; }
+.toast.err { background: #8c1d18; }
+.kbd-help table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.kbd-help td { padding: 4px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
+.kbd-help td:first-child { white-space: nowrap; width: 1%; }
+kbd { display: inline-block; font: 12px ui-monospace, Consolas, monospace; padding: 1px 5px; border: 1px solid #bbb; border-bottom-width: 2px; border-radius: 4px; background: #fafafa; margin: 0 1px; }

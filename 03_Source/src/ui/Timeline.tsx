@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 /** App-wide switch for overlay bands (header checkbox). */
 export const OverlayVisibility = createContext(true);
 import type { BlockKind, Model, ResolvedBlock, ResolvedDay, Severity } from '../engine/types';
-import { fmt12, fmtRange } from '../engine/time';
+import { fmt12, fmtRange, parseTime } from '../engine/time';
 import { identityStyle, Emblem } from './Identity';
 
 export const KIND_COLORS: Record<BlockKind, string> = {
@@ -34,6 +34,12 @@ interface Props {
   showAudiences?: boolean;
   /** draw overlay bands (breakfast, lunch waves, recess…) */
   showOverlays?: boolean;
+  /** inline editing (rename / type times) */
+  editing?: { col: string; blockId: string; field: 'label' | 'time' } | null;
+  onStartEdit?: (col: string, blockId: string, field: 'label' | 'time') => void;
+  onRename?: (col: string, blockId: string, label: string) => void;
+  onSetTimes?: (col: string, blockId: string, start: number, end: number) => void;
+  onEndEdit?: () => void;
 }
 
 function range(columns: TimelineColumn[]): [number, number] {
@@ -155,6 +161,11 @@ export function Timeline(p: Props) {
                   passingTop={prevEnd != null && b.passingBefore > 0 ? y(b.start - b.passingBefore) : null}
                   selected={sel} severity={p.severityByBlock?.[b.id]} dragging={!!isDragging}
                   editable={!!c.editable} showAudiences={p.showAudiences !== false}
+                  editing={p.editing && p.editing.col === c.key && p.editing.blockId === b.id ? p.editing.field : null}
+                  onStartEdit={(f) => c.editable && p.onStartEdit?.(c.key, b.id, f)}
+                  onRename={(label) => { p.onRename?.(c.key, b.id, label); p.onEndEdit?.(); }}
+                  onSetTimes={(s, e) => { p.onSetTimes?.(c.key, b.id, s, e); p.onEndEdit?.(); }}
+                  onCancelEdit={() => p.onEndEdit?.()}
                   onSelect={() => p.onSelect?.(c.key, b.id)}
                   onStartDrag={(mode, e) => {
                     if (!c.editable) return;
@@ -175,6 +186,11 @@ export function Timeline(p: Props) {
 function BlockView(props: {
   model: Model; b: ResolvedBlock; top: number; h: number; scale: number; passingTop: number | null;
   selected: boolean; severity?: Severity; dragging: boolean; editable: boolean; showAudiences: boolean;
+  editing: 'label' | 'time' | null;
+  onStartEdit: (f: 'label' | 'time') => void;
+  onRename: (label: string) => void;
+  onSetTimes: (start: number, end: number) => void;
+  onCancelEdit: () => void;
   onSelect: () => void; onStartDrag: (mode: 'resize' | 'move', e: React.PointerEvent) => void;
 }) {
   const { model, b, top, h, scale } = props;
@@ -187,9 +203,19 @@ function BlockView(props: {
     return (
       <div className={`tl-marker ${props.selected ? 'sel' : ''}`} style={{ top }} title={tip}
         onClick={(e) => { e.stopPropagation(); props.onSelect(); }}
+        onFocus={props.onSelect}
         onPointerDown={(e) => props.onStartDrag('move', e)}
         tabIndex={0} role="button" aria-label={tip}>
-        <span>{fmt12(b.start)} {title}{b.locked ? ' 🔒' : ''}</span>
+        {props.editing === 'label' ? (
+          <span className="tl-edit-wrap"><InlineText initial={b.label} onCommit={props.onRename} onCancel={props.onCancelEdit} /></span>
+        ) : props.editing === 'time' ? (
+          <span className="tl-edit-wrap"><TimeEditor start={b.start} end={b.end} single onCommit={props.onSetTimes} onCancel={props.onCancelEdit} /></span>
+        ) : (
+          <span>
+            <span className="tl-time-click" onDoubleClick={(e) => { e.stopPropagation(); props.onStartEdit('time'); }} title="Double-click (or T) to change the time">{fmt12(b.start)}</span>{' '}
+            <span onDoubleClick={(e) => { e.stopPropagation(); props.onStartEdit('label'); }} title="Double-click (or F2) to rename">{title}</span>{b.locked ? ' 🔒' : ''}
+          </span>
+        )}
       </div>
     );
   }
@@ -215,17 +241,26 @@ function BlockView(props: {
         role="button"
         aria-label={tip}
         onClick={(e) => { e.stopPropagation(); props.onSelect(); }}
-        onPointerDown={(e) => { if ((e.target as HTMLElement).dataset.handle) return; props.onStartDrag('move', e); }}
+        onFocus={props.onSelect}
+        onPointerDown={(e) => { if ((e.target as HTMLElement).dataset.handle || (e.target as HTMLElement).closest('.tl-edit-wrap')) return; props.onStartDrag('move', e); }}
       >
         {cls && !cls.appearance.colorOnly && cls.appearance.icon !== 'none' && !tiny && (
           <span className="tl-emblem"><Emblem icon={cls.appearance.icon} size={Math.min(22, Math.max(12, h / 3))} color={cls.appearance.secondary} /></span>
         )}
         <div className={`tl-label ${compact ? 'compact' : ''}`}>
-          <span className="label-chip">
-            <b>{title}</b>
-            {!tiny && <span className="tl-time"> {fmtRange(b.start, b.end)}</span>}
-            {b.locked && <span title="Locked (hard anchor)"> 🔒</span>}
-          </span>
+          {props.editing === 'label' ? (
+            <span className="tl-edit-wrap"><InlineText initial={b.label} onCommit={props.onRename} onCancel={props.onCancelEdit}
+              hint={cls ? `slot label (class "${cls.name}" is renamed on the Classes tab)` : undefined} /></span>
+          ) : props.editing === 'time' ? (
+            <span className="tl-edit-wrap"><TimeEditor start={b.start} end={b.end} onCommit={props.onSetTimes} onCancel={props.onCancelEdit} /></span>
+          ) : (
+            <span className="label-chip">
+              <b onDoubleClick={(e) => { e.stopPropagation(); props.onStartEdit('label'); }} title="Double-click (or F2) to rename">{title}</b>
+              {!tiny && <span className="tl-time tl-time-click" onDoubleClick={(e) => { e.stopPropagation(); props.onStartEdit('time'); }}
+                title="Double-click (or T) to type new start/end times"> {fmtRange(b.start, b.end)}</span>}
+              {b.locked && <span title="Locked (hard anchor)"> 🔒</span>}
+            </span>
+          )}
           {!compact && (
             <span className="label-chip sub">
               {dur} min{b.netMinutes > 0 && b.netMinutes !== dur ? ` · ${b.netMinutes} instr.` : ''}{cls && b.label !== title ? ` · ${b.label}` : ''}
@@ -253,5 +288,73 @@ function BlockView(props: {
         {props.editable && <div className="tl-handle" data-handle="1" onPointerDown={(e) => props.onStartDrag('resize', e)} title="Drag to resize (Shift = 1-minute steps)" />}
       </div>
     </>
+  );
+}
+
+// ---------------------------------------------------------------- inline editors
+function stop(e: React.SyntheticEvent) {
+  e.stopPropagation();
+}
+
+function InlineText({ initial, onCommit, onCancel, hint }: { initial: string; onCommit: (v: string) => void; onCancel: () => void; hint?: string }) {
+  const [v, setV] = useState(initial);
+  const done = useRef(false);
+  const commit = () => {
+    if (done.current) return;
+    done.current = true;
+    const t = v.trim();
+    if (t && t !== initial) onCommit(t); else onCancel();
+  };
+  return (
+    <span className="tl-edit" onPointerDown={stop} onClick={stop}>
+      <input autoFocus value={v} aria-label="Block name" onFocus={(e) => e.target.select()}
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') { done.current = true; onCancel(); }
+        }}
+        onBlur={commit} />
+      {hint && <span className="tl-edit-hint">{hint}</span>}
+    </span>
+  );
+}
+
+function TimeEditor({ start, end, single, onCommit, onCancel }: {
+  start: number; end: number; single?: boolean; onCommit: (s: number, e: number) => void; onCancel: () => void;
+}) {
+  const [s, setS] = useState(fmt12(start));
+  const [e, setE] = useState(fmt12(end));
+  const [err, setErr] = useState('');
+  const wrap = useRef<HTMLSpanElement>(null);
+  const done = useRef(false);
+  // Times are typed the way schools print them ("1:20" = afternoon); "13:20" or "1:20 pm" also work.
+  const read = (txt: string, ref: number) => {
+    const v = parseTime(txt, true);
+    if (v == null) return null;
+    // keep morning/afternoon close to the original when ambiguous (e.g. 12:xx)
+    return Math.abs(v - ref) > 12 * 60 ? v - 12 * 60 : v;
+  };
+  const commit = () => {
+    if (done.current) return;
+    const ns = read(s, start);
+    const ne = single ? ns : read(e, end);
+    if (ns == null || ne == null) { setErr('Use h:mm, e.g. 9:10 or 1:20'); return; }
+    if (ne < ns) { setErr('End must be after start'); return; }
+    done.current = true;
+    if (ns === start && ne === end) onCancel(); else onCommit(ns, ne);
+  };
+  const key = (ev: React.KeyboardEvent) => {
+    ev.stopPropagation();
+    if (ev.key === 'Enter') commit();
+    if (ev.key === 'Escape') { done.current = true; onCancel(); }
+  };
+  return (
+    <span className="tl-edit time" ref={wrap} onPointerDown={stop} onClick={stop}
+      onBlur={(ev) => { if (!wrap.current?.contains(ev.relatedTarget as Node)) commit(); }}>
+      <input autoFocus value={s} size={5} aria-label="Start time" onFocus={(ev) => ev.target.select()} onChange={(ev) => { setS(ev.target.value); setErr(''); }} onKeyDown={key} />
+      {!single && <>–<input value={e} size={5} aria-label="End time" onFocus={(ev) => ev.target.select()} onChange={(ev) => { setE(ev.target.value); setErr(''); }} onKeyDown={key} /></>}
+      {err && <span className="tl-edit-err">{err}</span>}
+    </span>
   );
 }
