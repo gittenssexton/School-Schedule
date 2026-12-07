@@ -47,6 +47,9 @@ export function lunchUses(day: ResolvedDay): LunchUse[] {
         out.push({ groupId: day.groupId, label: c.audience ? `${c.label} (${c.audience})` : c.label, start: c.start, end: c.end, blockId: b.id });
     }
   }
+  for (const o of day.overlays ?? []) {
+    if (o.kind === 'lunch') out.push({ groupId: day.groupId, label: `${o.label} (overlay)`, start: o.start, end: o.end, blockId: o.id });
+  }
   return out;
 }
 

@@ -40,6 +40,16 @@ export function demoFourGrades(): Model {
     { date: '2026-12-21', kind: 'holiday', note: 'Winter break' },
     { date: '2026-12-22', kind: 'holiday', note: 'Winter break' },
   ];
+  m.overlays = [
+    {
+      id: 'ov_breakfast', label: 'Breakfast in the classroom', kind: 'breakfast', start: hm(8, 0), end: hm(8, 20),
+      color: '#f2b84b', reducesInstruction: false, visible: true, note: 'Grab-and-go; overlaps homeroom and the start of Period 1',
+    },
+    {
+      id: 'ov_recess', label: 'Recess', kind: 'recess', start: hm(13, 10), end: hm(13, 25), groupIds: ['g5'],
+      color: '#7cc47f', reducesInstruction: true, visible: true, note: 'Grade 5 only; takes 15 min from Period 5',
+    },
+  ];
   const ids = subjects.map((_, i) => `s${i}`);
   m.templates = m.groups.map((g, gi) => {
     const seq = (slot: number) => Array.from({ length: 6 }, (_, d) => ids[(slot + d + gi) % 6]);

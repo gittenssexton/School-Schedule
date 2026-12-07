@@ -53,9 +53,14 @@
  ✓ src/engine/engine.test.ts > validation and persistence > empty schedule resolves without crashing
  ✓ src/engine/engine.test.ts > class identity > identity belongs to the class id, so it follows the class to any slot
  ✓ src/engine/engine.test.ts > class identity > patterns render to CSS and labels pick readable text
+ ✓ src/engine/engine.test.ts > overlays (breakfast, lunch waves, recess…) > a non-instructional overlay is drawn but leaves times and instruction unchanged
+ ✓ src/engine/engine.test.ts > overlays (breakfast, lunch waves, recess…) > an overlay that takes instruction time subtracts only the overlapping minutes
+ ✓ src/engine/engine.test.ts > overlays (breakfast, lunch waves, recess…) > applies only to selected groups and weekdays
+ ✓ src/engine/engine.test.ts > overlays (breakfast, lunch waves, recess…) > lunch overlays count in cafeteria capacity checks
+ ✓ src/engine/engine.test.ts > overlays (breakfast, lunch waves, recess…) > old models without overlays import cleanly
 
  Test Files  2 passed (2)
-      Tests  52 passed (52)
-   Start at  20:10:37
-   Duration  536ms (transform 173ms, setup 0ms, collect 268ms, tests 33ms, environment 0ms, prepare 261ms)
+      Tests  57 passed (57)
+   Start at  21:16:20
+   Duration  533ms (transform 193ms, setup 0ms, collect 279ms, tests 33ms, environment 0ms, prepare 258ms)
 

@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+
+/** App-wide switch for overlay bands (header checkbox). */
+export const OverlayVisibility = createContext(true);
 import type { BlockKind, Model, ResolvedBlock, ResolvedDay, Severity } from '../engine/types';
 import { fmt12, fmtRange } from '../engine/time';
 import { identityStyle, Emblem } from './Identity';
 
 export const KIND_COLORS: Record<BlockKind, string> = {
   class: '#eef1f6', homeroom: '#e3e3e3', lunch: '#d9d9d9', prep: '#cfcfcf', win: '#d9d2f0', recess: '#d7ecd2',
-  meeting: '#f2dfc4', special: '#d6e7f5', passing: '#f4f4f4', arrival: '#ffffff', dismissal: '#ffffff', duty: '#e9d3d3', custom: '#f0eadf',
+  meeting: '#f2dfc4', breakfast: '#fbe3b0', special: '#d6e7f5', passing: '#f4f4f4', arrival: '#ffffff', dismissal: '#ffffff', duty: '#e9d3d3', custom: '#f0eadf',
 };
 
 export interface TimelineColumn {
@@ -29,6 +32,8 @@ interface Props {
   severityByBlock?: Record<string, Severity>;
   colWidth?: number;
   showAudiences?: boolean;
+  /** draw overlay bands (breakfast, lunch waves, recess…) */
+  showOverlays?: boolean;
 }
 
 function range(columns: TimelineColumn[]): [number, number] {
@@ -42,12 +47,14 @@ function range(columns: TimelineColumn[]): [number, number] {
       hi = Math.max(hi, b.end);
       for (const k of b.children) { lo = Math.min(lo, k.start); hi = Math.max(hi, k.end); }
     }
+    for (const o of c.day.overlays ?? []) { lo = Math.min(lo, o.start); hi = Math.max(hi, o.end); }
   }
   if (!Number.isFinite(lo)) return [8 * 60, 15 * 60];
   return [Math.floor((lo - 5) / 15) * 15, Math.ceil((hi + 10) / 15) * 15];
 }
 
 export function Timeline(p: Props) {
+  const overlaysOn = useContext(OverlayVisibility) && p.showOverlays !== false;
   const [lo, hi] = range(p.columns);
   const height = (hi - lo) * p.scale;
   const y = (m: number) => (m - lo) * p.scale;
@@ -124,6 +131,13 @@ export function Timeline(p: Props) {
                 <span>hard stop {fmt12(c.day.dayEnd)}</span>
               </div>
             )}
+            {overlaysOn && c.day?.overlays?.filter((o) => o.visible).map((o) => (
+              <div key={o.id} className={`tl-overlay ${o.reducesInstruction ? 'cuts' : ''}`}
+                style={{ top: y(o.start), height: Math.max(2, (o.end - o.start) * p.scale), ['--ov' as string]: o.color }}
+                title={`${o.label} ${fmtRange(o.start, o.end)}${o.reducesInstruction ? ' · removes instruction time' : ' · overlaps, instruction unchanged'}${o.note ? ` · ${o.note}` : ''}`}>
+                <span className="tl-overlay-tag">{o.label} {fmtRange(o.start, o.end)}</span>
+              </div>
+            ))}
             {c.day?.blocks.map((b, i) => {
               const prevEnd = i > 0 ? c.day!.blocks[i - 1].end : null;
               const isDragging = drag && drag.col === c.key && drag.id === b.id && drag.moved;

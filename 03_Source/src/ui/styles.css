@@ -42,7 +42,8 @@ code { background: #eee; padding: 1px 4px; border-radius: 3px; }
 .top .muted { color: #b9c2d3; }
 .top .field span { color: #b9c2d3; }
 .top button { background: transparent; color: #fff; border-color: #4a5875; }
-.save { font-size: 12px; margin-left: auto; color: #b9e4bb; }
+.save { font-size: 12px; color: #b9e4bb; }
+.overlay-toggle { margin-left: auto; color: #fff; font-size: 12px; }
 .save.saving { color: #ffe08a; }
 .save.error { color: #ff9b94; }
 .tabs { display: flex; gap: 2px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; }
@@ -210,3 +211,18 @@ details summary { cursor: pointer; font-size: 12px; color: var(--accent); margin
   .tl-block { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .tl-child, .badge, .swatch, .tl-passing { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* overlays: translucent bands drawn over blocks */
+.tl-overlay {
+  position: absolute; left: 0; right: 0; z-index: 7; pointer-events: none;
+  background: color-mix(in srgb, var(--ov) 18%, transparent);
+  border-top: 2px solid var(--ov); border-bottom: 2px solid var(--ov);
+}
+.tl-overlay.cuts { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ov) 40%, transparent) 0 6px, color-mix(in srgb, var(--ov) 18%, transparent) 6px 12px); }
+.tl-overlay-tag {
+  position: absolute; right: 3px; top: 1px; font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 3px;
+  background: var(--ov); color: #141414; white-space: nowrap; max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis;
+}
+.ov-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; border: 1px solid rgba(0,0,0,.3); }
+.overlay-ed { border: 1px solid #eceae5; border-radius: 8px; padding: 8px; margin: 8px 0; }
+@media print { .tl-overlay, .tl-overlay-tag { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

@@ -338,3 +338,55 @@ describe('class identity', () => {
     expect(readableText('#1a1a1a')).toBe('#ffffff');
   });
 });
+
+describe('overlays (breakfast, lunch waves, recess…)', () => {
+  const base = () => {
+    const m = baseModel('m', 'x');
+    m.groups = [{ id: 'g1', name: 'G1' }, { id: 'g2', name: 'G2' }];
+    m.classes = [cls('math', 'Math', 'M', 'class', 0)];
+    m.templates = m.groups.map((g) => tpl(`t_${g.id}`, 'T', g.id, hm(8, 0), [
+      blk(`${g.id}_hr`, 'Homeroom', 'homeroom', 15),
+      blk(`${g.id}_p1`, 'P1', 'class', 60, { content: fixed('math') }),
+    ]));
+    return m;
+  };
+  it('a non-instructional overlay is drawn but leaves times and instruction unchanged', () => {
+    const m = base();
+    m.overlays = [{ id: 'b', label: 'Breakfast', kind: 'breakfast', start: hm(8, 0), end: hm(8, 25), color: '#f2b84b', reducesInstruction: false, visible: true }];
+    const d = resolveDate(m, 'g1', '2026-12-07')!;
+    expect(d.overlays.map((o) => o.label)).toEqual(['Breakfast']);
+    expect(d.blocks[1].start).toBe(hm(8, 15));
+    expect(d.blocks[1].netMinutes).toBe(60);
+  });
+  it('an overlay that takes instruction time subtracts only the overlapping minutes', () => {
+    const m = base();
+    m.overlays = [{ id: 'r', label: 'Recess', kind: 'recess', start: hm(9, 0), end: hm(9, 30), color: '#7cc47f', reducesInstruction: true, visible: true }];
+    const d = resolveDate(m, 'g1', '2026-12-07')!;
+    expect(d.blocks[1].end).toBe(hm(9, 15)); // block not moved or split
+    expect(d.blocks[1].netMinutes).toBe(45); // 9:00–9:15 overlaps
+    expect(d.blocks[1].segmentsByAudience['']).toEqual([[hm(8, 15), hm(9, 0)]]);
+  });
+  it('applies only to selected groups and weekdays', () => {
+    const m = base();
+    m.overlays = [{ id: 'r', label: 'Recess', kind: 'recess', start: hm(8, 30), end: hm(8, 45), groupIds: ['g2'], weekdays: [3], color: '#7cc47f', reducesInstruction: true, visible: true }];
+    expect(resolveDate(m, 'g1', '2026-12-09')!.overlays).toEqual([]);
+    expect(resolveDate(m, 'g2', '2026-12-08')!.overlays).toEqual([]); // Tuesday
+    const wed = resolveDate(m, 'g2', '2026-12-09')!;
+    expect(wed.overlays).toHaveLength(1);
+    expect(wed.blocks[1].netMinutes).toBe(45);
+  });
+  it('lunch overlays count in cafeteria capacity checks', () => {
+    const m = base();
+    m.settings.cafeteriaCapacity = 1;
+    m.overlays = [{ id: 'l', label: 'Lunch wave', kind: 'lunch', start: hm(11, 0), end: hm(11, 30), color: '#e08a6d', reducesInstruction: true, visible: true }];
+    const { issues } = resolveAllGroups(m, '2026-12-07');
+    expect(issues.some((i) => i.rule === 'cafeteria-capacity')).toBe(true);
+  });
+  it('old models without overlays import cleanly', () => {
+    const m = base() as Partial<Model>;
+    delete m.overlays;
+    const r = parseImport(JSON.stringify(m));
+    expect(r.errors).toEqual([]);
+    expect(r.model!.overlays).toEqual([]);
+  });
+});

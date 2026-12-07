@@ -23,6 +23,7 @@ Data is saved only in the browser you use (localStorage). Use **Model library â†
 ## What it does
 - **Day builder:** create, duplicate, split, reorder, resize, lock and nest blocks of any type. Changing a block's length moves every later block by the same amount, and other classes never get shorter to make room. Locked times stay fixed, and any overrun is reported to the exact minute.
 - **Rotations:** any cycle length, several cycles side by side (for example academic and lunch order), and separate pause/advance rules for weekends, holidays, snow days and special days.
+- **Overlays:** breakfast, lunch waves, recess or duty drawn over the timeline for chosen grades and days. Each can be set to take instruction time or not.
 - **Lunch:** standalone, or nested inside a period with staggered groups. Net instruction is calculated per group.
 - **Today:** date picker, cycle position, date-only overrides, revert, and a list of exceptions.
 - **Compare grades:** side-by-side timelines, cafeteria windows and capacity, teacher availability conflicts.

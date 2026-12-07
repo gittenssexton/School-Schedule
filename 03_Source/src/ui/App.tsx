@@ -4,6 +4,7 @@ import { CanvasView, CompareView, TodayView } from './views/ScheduleViews';
 import { ClassesView, SetupView } from './views/SetupViews';
 import { LibraryView, PlannerView, ReportsView } from './views/OtherViews';
 import { todayISO } from '../engine/time';
+import { OverlayVisibility } from './Timeline';
 
 const TABS = [
   ['canvas', 'Day builder'],
@@ -32,6 +33,10 @@ export default function App() {
   });
   const [date, setDate] = useState(() => initialDate(L.model));
   const [scale, setScale] = useState(1.6);
+  const [overlaysOn, setOverlaysOn] = useState(() => {
+    try { return localStorage.getItem('ssb.overlays') !== 'off'; } catch { return true; }
+  });
+  useEffect(() => { try { localStorage.setItem('ssb.overlays', overlaysOn ? 'on' : 'off'); } catch { /* ignore */ } }, [overlaysOn]);
 
   useEffect(() => { try { localStorage.setItem('ssb.tab', tab); } catch { /* ignore */ } }, [tab]);
   useEffect(() => { setDate(initialDate(L.model)); }, [L.model.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,6 +64,9 @@ export default function App() {
         </label>
         <button onClick={L.undo} disabled={!L.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
         <button onClick={L.redo} disabled={!L.canRedo} title="Redo (Ctrl+Y)">↷ Redo</button>
+        <label className="check overlay-toggle" title="Show breakfast, lunch-wave, recess and other overlay bands (edit them in Setup → Overlays)">
+          <input type="checkbox" checked={overlaysOn} onChange={(e) => setOverlaysOn(e.target.checked)} /> Overlays ({(m.overlays ?? []).length})
+        </label>
         <span className={`save ${L.saved}`}>{L.saved === 'saved' ? 'Saved locally' : L.saved === 'saving' ? 'Saving…' : 'Save failed'}</span>
       </header>
       <nav className="tabs no-print" role="tablist">
@@ -66,6 +74,7 @@ export default function App() {
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
         ))}
       </nav>
+      <OverlayVisibility.Provider value={overlaysOn}>
       <main key={m.id}>
         {tab === 'canvas' && <CanvasView model={m} update={L.update} scale={scale} setScale={setScale} />}
         {tab === 'today' && <TodayView model={m} update={L.update} date={date} setDate={setDate} scale={scale} setScale={setScale} />}
@@ -76,6 +85,7 @@ export default function App() {
         {tab === 'planner' && <PlannerView model={m} plans={plans} setPlans={setPlans} date={date} setDate={setDate} />}
         {tab === 'library' && <LibraryView lib={L.lib} model={m} selectModel={L.selectModel} addModel={L.addModel} removeModel={L.removeModel} renameModel={L.renameModel} />}
       </main>
+      </OverlayVisibility.Provider>
     </div>
   );
 }

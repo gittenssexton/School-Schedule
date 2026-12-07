@@ -1,6 +1,6 @@
 import type {
-  BlockKind, DayTemplate, EmbeddedActivity, Model, ResolvedBlock, ResolvedChild, ResolvedDay,
-  Settings, TemplateBlock, ValidationIssue,
+  BlockKind, DayTemplate, EmbeddedActivity, Model, Overlay, ResolvedBlock, ResolvedChild, ResolvedDay,
+  ResolvedOverlay, Settings, TemplateBlock, ValidationIssue,
 } from './types';
 import { INSTRUCTIONAL_KINDS } from './types';
 import { allCycleDays } from './cycles';
@@ -147,6 +147,34 @@ export function netInstruction(
   return { net, byAudience, segments };
 }
 
+/** Does an overlay apply to this group on this date / cycle position? */
+export function overlayApplies(
+  o: Overlay,
+  groupId: string,
+  date: string | undefined,
+  cycleDays: Record<string, number | null>,
+): boolean {
+  if (o.end <= o.start) return false;
+  if (o.groupIds?.length && !o.groupIds.includes(groupId)) return false;
+  if (o.weekdays?.length && date && !o.weekdays.includes(weekday(date))) return false;
+  if (o.cycleDays) {
+    const d = cycleDays[o.cycleDays.cycleId];
+    if (d == null || !o.cycleDays.days.includes(d)) return false;
+  }
+  return true;
+}
+
+export function resolveOverlays(
+  model: Model, groupId: string, date: string | undefined, cycleDays: Record<string, number | null>,
+): ResolvedOverlay[] {
+  return (model.overlays ?? [])
+    .filter((o) => overlayApplies(o, groupId, date, cycleDays))
+    .map((o) => ({
+      id: o.id, label: o.label, kind: o.kind, start: o.start, end: o.end, color: o.color,
+      reducesInstruction: o.reducesInstruction, visible: o.visible, note: o.note,
+    }));
+}
+
 export function resolveTemplate(
   model: Model,
   template: DayTemplate,
@@ -154,6 +182,11 @@ export function resolveTemplate(
   ctx: { date?: string; isOverride?: boolean } = {},
 ): ResolvedDay {
   const { slots, issues } = layoutBlocks(template, model.settings.defaultPassing, { date: ctx.date, groupId: template.groupId });
+  const overlays = resolveOverlays(model, template.groupId, ctx.date, cycleDays);
+  // Overlays that take instructional time behave like whole-audience interruptions (never drawn as children).
+  const overlayCuts: ResolvedChild[] = overlays
+    .filter((o) => o.reducesInstruction)
+    .map((o) => ({ id: o.id, label: o.label, kind: 'duty' as BlockKind, start: o.start, end: o.end }));
   const blocks: ResolvedBlock[] = template.blocks.map((b, i) => {
     const s = slots[i];
     const { classId, note } = resolveContent(b, cycleDays);
@@ -166,7 +199,8 @@ export function resolveTemplate(
     });
     const cls = classId ? model.classes.find((k) => k.id === classId) : undefined;
     const kind = cls?.kind ?? b.kind;
-    const ni = netInstruction(kind, s.start, s.end, children, model.settings);
+    const cuts = overlayCuts.filter((o) => o.start < s.end && o.end > s.start);
+    const ni = netInstruction(kind, s.start, s.end, [...children, ...cuts], model.settings);
     return {
       id: b.id,
       label: b.label,
@@ -223,6 +257,7 @@ export function resolveTemplate(
     dayStart: template.dayStart,
     dayEnd: template.dayEnd,
     blocks,
+    overlays,
     issues,
   };
 }

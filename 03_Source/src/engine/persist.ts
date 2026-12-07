@@ -23,7 +23,7 @@ export function migrate(raw: any): Model {
     defaultPassing: 0, defaultLunchMinutes: 30, cafeteriaWindows: [], instructionalKinds: [],
     ...(m.settings ?? {}),
   };
-  for (const k of ['groups', 'teachers', 'classes', 'cycles', 'templates', 'calendar', 'overrides'])
+  for (const k of ['groups', 'teachers', 'classes', 'cycles', 'templates', 'calendar', 'overrides', 'overlays'])
     if (!Array.isArray(m[k])) m[k] = [];
   for (const t of m.templates) for (const b of t.blocks ?? []) {
     if (!Array.isArray(b.children)) b.children = [];

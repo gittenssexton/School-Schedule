@@ -21,6 +21,7 @@ export function baseModel(id: string, name: string, extra: Partial<Model> = {}):
     templates: [],
     calendar: [],
     overrides: [],
+    overlays: [],
     ...extra,
   };
 }

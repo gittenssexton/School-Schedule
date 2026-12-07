@@ -16,11 +16,12 @@ export type BlockKind =
   | 'arrival'
   | 'dismissal'
   | 'duty'
+  | 'breakfast'
   | 'custom';
 
 export const BLOCK_KINDS: BlockKind[] = [
   'class', 'homeroom', 'lunch', 'prep', 'win', 'recess', 'meeting',
-  'special', 'passing', 'arrival', 'dismissal', 'duty', 'custom',
+  'special', 'passing', 'arrival', 'dismissal', 'duty', 'breakfast', 'custom',
 ];
 
 /** Kinds whose minutes count as instruction by default. */
@@ -194,6 +195,29 @@ export interface Settings {
   instructionalKinds: BlockKind[];
 }
 
+/**
+ * A time band laid over the schedule (e.g. breakfast in classrooms, a lunch wave, recess duty).
+ * It does not move or split blocks. If `reducesInstruction` is set, overlapping minutes are
+ * subtracted from the net instruction of the blocks underneath.
+ */
+export interface Overlay {
+  id: string;
+  label: string;
+  kind: BlockKind;
+  start: number;
+  end: number;
+  /** groups it applies to; empty/undefined = all groups */
+  groupIds?: string[];
+  /** 1=Mon..7=Sun; empty/undefined = every day */
+  weekdays?: number[];
+  /** optional: only on these days of a cycle */
+  cycleDays?: { cycleId: string; days: number[] };
+  color: string;
+  reducesInstruction: boolean;
+  visible: boolean;
+  note?: string;
+}
+
 export interface FixtureInfo {
   source: string;
   transcribed: string;
@@ -216,6 +240,7 @@ export interface Model {
   templates: DayTemplate[];
   calendar: CalendarEntry[];
   overrides: DateOverride[];
+  overlays: Overlay[];
   fixture?: FixtureInfo;
 }
 
@@ -282,6 +307,18 @@ export interface ResolvedBlock {
   segmentsByAudience: Record<string, [number, number][]>;
 }
 
+export interface ResolvedOverlay {
+  id: string;
+  label: string;
+  kind: BlockKind;
+  start: number;
+  end: number;
+  color: string;
+  reducesInstruction: boolean;
+  visible: boolean;
+  note?: string;
+}
+
 export interface ResolvedDay {
   groupId: string;
   templateId: string;
@@ -292,5 +329,6 @@ export interface ResolvedDay {
   dayStart: number;
   dayEnd?: number;
   blocks: ResolvedBlock[];
+  overlays: ResolvedOverlay[];
   issues: ValidationIssue[];
 }

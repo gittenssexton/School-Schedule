@@ -29,6 +29,7 @@ CI (`.github/workflows/test.yml`) runs typecheck, tests and build on every push 
   - Templates store **durations and rules**; start times are **derived** by `layoutBlocks` (resolve.ts). Do not store computed start times.
   - Locked blocks (`locked` + `anchorStart`) never move. Conflicts become `ValidationIssue`s (error/warning/info) with rule, date, group, block, actual, expected and suggested fixes. Never silently compress.
   - Cycles (cycles.ts) are independent of each other and of the calendar, each with its own pause/advance rules and resets.
+  - Overlays (`model.overlays`) are time bands that never move blocks. If `reducesInstruction` is set, they are subtracted from net instruction like whole-audience interruptions, and lunch overlays feed the cafeteria checks.
   - Date overrides are full copies of a template for one date and group; they must never change `model.templates`.
 - `src/fixtures/` holds the four reference transcriptions, a fictional demo, and the setup-wizard model builder.
 - `src/ui/` is React. `store.ts` holds the model library with undo/redo and debounced localStorage autosave. Personal plans use a separate storage key and must never change a model.

@@ -4,6 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 ### Added
+- **Overlays:** time bands such as breakfast, lunch waves, recess, snack or duty, drawn translucently over the schedule columns. Each can be limited to certain grades and weekdays, and can either leave instruction unchanged or subtract the overlapping minutes from the classes underneath. Lunch overlays count in cafeteria checks. Edit them in Setup → Overlays and toggle them everywhere from the top bar. The demo model includes a breakfast and a Grade 5 recess overlay. New `breakfast` block type.
 - Root `README.md`, `CLAUDE.md` (agent working rules), `ROADMAP.md` and this changelog.
 - GitHub Actions CI: typecheck, tests and production build on every push and pull request.
 ### Changed

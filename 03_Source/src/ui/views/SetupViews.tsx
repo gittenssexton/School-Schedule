@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AdvanceRule, Appearance, ClassDef, Cycle, MeasurePeriod, Model, Teacher } from '../../engine/types';
+import type { AdvanceRule, Appearance, BlockKind, ClassDef, Cycle, MeasurePeriod, Model, Overlay, Teacher } from '../../engine/types';
 import { BLOCK_KINDS } from '../../engine/types';
 import { ICONS, PATTERNS, PRESETS, autoAppearance, defaultAppearance } from '../../engine/appearance';
 import { WEEKDAY_NAMES, fmtRange, isValidISO } from '../../engine/time';
@@ -284,6 +284,8 @@ export function SetupView({ model, update }: { model: Model; update: Update }) {
         <button className="small" onClick={() => update((m) => ({ ...m, cycles: [...m.cycles, { id: uid('cyc'), name: `Cycle ${m.cycles.length + 1}`, kind: 'counter', length: 6, anchorDate: new Date().toISOString().slice(0, 10), anchorDay: 1, weekdays: [1, 2, 3, 4, 5], rules: { weekend: 'pause', holiday: 'pause', snow: 'pause', special: 'advance' } }] }))}>+ Cycle</button>
       </section>
 
+      <OverlaysPanel model={model} update={update} />
+
       <section className="panel">
         <h3>Teachers &amp; availability</h3>
         {model.teachers.map((t) => (
@@ -356,5 +358,88 @@ function AddCalendar({ model, update }: { model: Model; update: Update }) {
       <button className="small" disabled={!isValidISO(d) || model.calendar.some((c) => c.date === d)}
         onClick={() => { update((m) => ({ ...m, calendar: [...m.calendar, { date: d, kind: k, note: '' }] })); setD(''); }}>+ Add date</button>
     </div>
+  );
+}
+
+// ======================================================= Overlays
+const OVERLAY_PRESETS: { label: string; kind: BlockKind; start: number; end: number; color: string; reduces: boolean }[] = [
+  { label: 'Breakfast', kind: 'breakfast', start: 7 * 60 + 30, end: 7 * 60 + 50, color: '#f2b84b', reduces: false },
+  { label: 'Lunch wave', kind: 'lunch', start: 11 * 60 + 30, end: 12 * 60, color: '#e08a6d', reduces: true },
+  { label: 'Recess', kind: 'recess', start: 12 * 60, end: 12 * 60 + 20, color: '#7cc47f', reduces: true },
+  { label: 'Snack', kind: 'custom', start: 10 * 60, end: 10 * 60 + 10, color: '#c59ee0', reduces: false },
+  { label: 'Duty', kind: 'duty', start: 7 * 60 + 30, end: 7 * 60 + 45, color: '#8fb3e8', reduces: false },
+];
+
+function OverlaysPanel({ model, update }: { model: Model; update: Update }) {
+  const overlays = model.overlays ?? [];
+  const setO = (id: string, patch: Partial<Overlay>) =>
+    update((m) => ({ ...m, overlays: (m.overlays ?? []).map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
+  const add = (p: (typeof OVERLAY_PRESETS)[number]) =>
+    update((m) => ({
+      ...m,
+      overlays: [...(m.overlays ?? []), { id: uid('ovl'), label: p.label, kind: p.kind, start: p.start, end: p.end, color: p.color, reducesInstruction: p.reduces, visible: true }],
+    }));
+  return (
+    <section className="panel">
+      <h3>Overlays</h3>
+      <p className="muted small">
+        Time bands drawn over the schedule, such as breakfast in classrooms, lunch waves, recess or duty. They never move or split blocks.
+        Turn on <b>Takes instruction time</b> to subtract the overlapping minutes from the classes underneath. Lunch overlays also count in cafeteria checks.
+        Use the <b>Overlays</b> checkbox in the top bar to show or hide them everywhere.
+      </p>
+      {overlays.length === 0 && <p className="muted small">No overlays yet. Add one below.</p>}
+      {overlays.map((o) => (
+        <div key={o.id} className="overlay-ed">
+          <div className="row">
+            <span className="ov-swatch" style={{ background: o.color }} />
+            <input value={o.label} onChange={(e) => setO(o.id, { label: e.target.value })} aria-label="Overlay name" />
+            <select value={o.kind} onChange={(e) => setO(o.id, { kind: e.target.value as BlockKind })} aria-label="Overlay type">
+              {BLOCK_KINDS.map((k) => <option key={k}>{k}</option>)}
+            </select>
+            <TimeField label="from" value={o.start} onChange={(v) => setO(o.id, { start: v })} />
+            <TimeField label="to" value={o.end} onChange={(v) => setO(o.id, { end: v })} />
+            <label className="field"><span>Color</span><input type="color" value={o.color} onChange={(e) => setO(o.id, { color: e.target.value })} /></label>
+            <button className="danger small" onClick={() => update((m) => ({ ...m, overlays: (m.overlays ?? []).filter((x) => x.id !== o.id) }))}>✕</button>
+          </div>
+          <div className="row">
+            <label className="check"><input type="checkbox" checked={o.reducesInstruction} onChange={(e) => setO(o.id, { reducesInstruction: e.target.checked })} /> Takes instruction time</label>
+            <label className="check"><input type="checkbox" checked={o.visible} onChange={(e) => setO(o.id, { visible: e.target.checked })} /> Visible</label>
+            <span className={o.end <= o.start ? 'bad small' : 'muted small'}>
+              {fmtRange(o.start, o.end)} · {Math.max(0, o.end - o.start)} min{o.end <= o.start ? ' — end must be after start' : ''}
+            </span>
+          </div>
+          <div className="row">
+            <span className="muted small">Groups:</span>
+            <span className="daypick">
+              {model.groups.map((g) => (
+                <label key={g.id} className="check small">
+                  <input type="checkbox" checked={!o.groupIds?.length || o.groupIds.includes(g.id)} onChange={(e) => {
+                    const cur = o.groupIds?.length ? o.groupIds : model.groups.map((x) => x.id);
+                    const next = e.target.checked ? [...cur, g.id] : cur.filter((x) => x !== g.id);
+                    setO(o.id, { groupIds: next.length === model.groups.length ? undefined : next });
+                  }} />{g.name}
+                </label>
+              ))}
+            </span>
+            <span className="muted small">Days:</span>
+            <span className="daypick">
+              {[1, 2, 3, 4, 5].map((d) => (
+                <label key={d} className="check small">
+                  <input type="checkbox" checked={!o.weekdays?.length || o.weekdays.includes(d)} onChange={(e) => {
+                    const cur = o.weekdays?.length ? o.weekdays : [1, 2, 3, 4, 5];
+                    const next = e.target.checked ? [...cur, d].sort() : cur.filter((x) => x !== d);
+                    setO(o.id, { weekdays: next.length === 5 ? undefined : next });
+                  }} />{WEEKDAY_NAMES[d]}
+                </label>
+              ))}
+            </span>
+          </div>
+          <label className="field"><span>Note</span><input value={o.note ?? ''} onChange={(e) => setO(o.id, { note: e.target.value || undefined })} /></label>
+        </div>
+      ))}
+      <div className="btn-row">
+        {OVERLAY_PRESETS.map((p) => <button key={p.label} className="small" onClick={() => add(p)}>+ {p.label}</button>)}
+      </div>
+    </section>
   );
 }

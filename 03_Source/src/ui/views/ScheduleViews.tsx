@@ -270,7 +270,7 @@ function buildCafeteriaColumn(model: Model, days: ResolvedDay[]): TimelineColumn
     const host = blocks.find((b) => u.start >= b.start && u.start < b.end) ?? holder;
     host.children.push({ id: `${u.groupId}-${u.blockId}-${u.start}`, label: `${fmt12(u.start)}`, kind: 'lunch', start: u.start, end: u.end, audience: model.groups.find((g) => g.id === u.groupId)?.name ?? u.groupId });
   }
-  return { key: 'cafeteria', title: 'Cafeteria', subtitle: 'lunch occupancy by group', day: { groupId: 'cafeteria', templateId: '', templateName: '', cycleDays: {}, isOverride: false, dayStart: Math.min(...blocks.map((b) => b.start)), blocks, issues: [] } };
+  return { key: 'cafeteria', title: 'Cafeteria', subtitle: 'lunch occupancy by group', day: { groupId: 'cafeteria', templateId: '', templateName: '', cycleDays: {}, isOverride: false, dayStart: Math.min(...blocks.map((b) => b.start)), blocks, overlays: [], issues: [] } };
 }
 
 export function groupDayFor(model: Model, groupId: string, date: string) {
