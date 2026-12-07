@@ -1,0 +1,61 @@
+
+ RUN  v2.1.8 C:/Users/Dave/Scheduler/03_Source
+
+ ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > matches printed times
+ ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > staggered lunches inside Block 3
+ ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > has no errors (only the intentional anchored gaps)
+ ✓ src/fixtures/fixtures.test.ts > Reference 02 — six-day rotation > matches printed bell times
+ ✓ src/fixtures/fixtures.test.ts > Reference 02 — six-day rotation > matches the printed rotation grid for all six days
+ ✓ src/fixtures/fixtures.test.ts > Reference 02 — six-day rotation > slot 4 lunches and 60 min net instruction
+ ✓ src/fixtures/fixtures.test.ts > Reference 02 — six-day rotation > a 75-minute block is 1.5x a 50-minute block
+ ✓ src/fixtures/fixtures.test.ts > Reference 02 — six-day rotation > dated: Mon 2026-12-07 is Day 1, following Monday is Day 6
+ ✓ src/fixtures/fixtures.test.ts > Reference 02 — six-day rotation > no structural issues
+ ✓ src/fixtures/fixtures.test.ts > Reference 03 — five-day WIN week > matches printed bell times
+ ✓ src/fixtures/fixtures.test.ts > Reference 03 — five-day WIN week > matches the printed weekday grid
+ ✓ src/fixtures/fixtures.test.ts > Reference 03 — five-day WIN week > no issues
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > Day 1 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > Day 2 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > Day 3 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > Day 4 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > Day 5 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > Day 6 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > notes for meetings and duty are preserved
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > template is selected by cycle day
+ ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > no structural issues
+ ✓ src/engine/engine.test.ts > interval math > subtracts half-open intervals
+ ✓ src/engine/engine.test.ts > interval math > date helpers are local and stable
+ ✓ src/engine/engine.test.ts > acceptance: downstream adjustment > 50 -> 65 min moves all following unlocked blocks +15, no other duration changes
+ ✓ src/engine/engine.test.ts > acceptance: downstream adjustment > removing a 3-minute passing interval shifts subsequent blocks -3
+ ✓ src/engine/engine.test.ts > acceptance: downstream adjustment > passing time is never double counted and zero passing is allowed
+ ✓ src/engine/engine.test.ts > acceptance: hard anchors > hard dismissal 14:00 + 15 min overflow -> exact warning, anchor stays, no compression
+ ✓ src/engine/engine.test.ts > acceptance: hard anchors > day end overflow without a dismissal block is reported exactly
+ ✓ src/engine/engine.test.ts > acceptance: hard anchors > intermediate anchor: underfill gap and conflict
+ ✓ src/engine/engine.test.ts > acceptance: hard anchors > lockBlock pins the current computed start
+ ✓ src/engine/engine.test.ts > acceptance: nested lunch and net instruction > 90-min class with 30-min lunch 11:15-11:45 -> outer period intact, two segments, 60 min
+ ✓ src/engine/engine.test.ts > acceptance: nested lunch and net instruction > staggered audiences each get their own net instruction
+ ✓ src/engine/engine.test.ts > acceptance: nested lunch and net instruction > overlapping nested events for the same audience are flagged
+ ✓ src/engine/engine.test.ts > acceptance: proportional geometry > a 75-min block is 1.5x a 50-min block; short passing preserved
+ ✓ src/engine/engine.test.ts > acceptance: cycles > six-day cycle wraps across weekends
+ ✓ src/engine/engine.test.ts > acceptance: cycles > fixed daily class and rotating class coexist; arbitrary sequences with dropped days
+ ✓ src/engine/engine.test.ts > acceptance: cycles > snow-day pause vs advance yield distinct next-day rotation
+ ✓ src/engine/engine.test.ts > acceptance: cycles > independent lunch cycle can use a different cancellation rule
+ ✓ src/engine/engine.test.ts > acceptance: cycles > explicit reset overrides the count
+ ✓ src/engine/engine.test.ts > acceptance: cycles > dates before the anchor count backwards
+ ✓ src/engine/engine.test.ts > acceptance: cycles > arbitrary positive cycle length
+ ✓ src/engine/engine.test.ts > acceptance: cafeteria and availability > four grades rotate lunches without conflict; overlap beyond capacity and out-of-window warn
+ ✓ src/engine/engine.test.ts > acceptance: cafeteria and availability > teacher unavailable during class -> warning
+ ✓ src/engine/engine.test.ts > acceptance: cafeteria and availability > no cafeteria issues on an empty day
+ ✓ src/engine/engine.test.ts > acceptance: date overrides and personal plans > one-date assembly override does not change tomorrow or the master; reset restores
+ ✓ src/engine/engine.test.ts > edits > move, split, duplicate, remove keep data consistent
+ ✓ src/engine/engine.test.ts > validation and persistence > detects duplicate ids and impossible constraints
+ ✓ src/engine/engine.test.ts > validation and persistence > import rejects junk and accepts its own export
+ ✓ src/engine/engine.test.ts > validation and persistence > duplicated models are independent
+ ✓ src/engine/engine.test.ts > validation and persistence > empty schedule resolves without crashing
+ ✓ src/engine/engine.test.ts > class identity > identity belongs to the class id, so it follows the class to any slot
+ ✓ src/engine/engine.test.ts > class identity > patterns render to CSS and labels pick readable text
+
+ Test Files  2 passed (2)
+      Tests  52 passed (52)
+   Start at  20:10:37
+   Duration  536ms (transform 173ms, setup 0ms, collect 268ms, tests 33ms, environment 0ms, prepare 261ms)
+

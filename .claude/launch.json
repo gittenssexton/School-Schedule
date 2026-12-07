@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "schedule-builder", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "03_Source", "run", "dev"], "port": 5199 }
+  ]
+}
