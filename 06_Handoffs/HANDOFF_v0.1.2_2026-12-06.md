@@ -24,6 +24,11 @@ In the Day builder, with a block selected (click it, Tab to it, or press ↑/↓
 
 The inspector also has **Starts / Ends** time fields.
 
+**Live drag preview** (closes the v0.1.1 limitation "only the dragged block previews; there is no drop indicator"):
+- **Resize:** the blocks after the dragged one shift live, up to the next locked block, mirroring `layoutBlocks`. A readout shows the end time, the length and the change, and turns red when it would overrun a locked block. Shift still gives 1-minute steps, now in the preview too.
+- **Reorder:** a blue drop line, labelled with the block it will follow, shows where the block will land. Dropping it back in place makes no change and adds no undo step.
+- **Code:** this is UI only (`Timeline.tsx`: `resizeDelta`, `dropIndex`, `blockTitle`). The engine is unchanged.
+
 ## Decisions
 - Typed times use school-style parsing (`parseTime(txt, true)`: "1:20" means 1:20 pm); "13:20" and "1:20 pm" also work.
 - `setBlockTimes` (engine/edit.ts) turns a start/end into template edits without storing start times:
@@ -36,7 +41,8 @@ The inspector also has **Starts / Ends** time fields.
 
 ## Tests
 - 4 new engine tests cover `setBlockTimes` and `nudgeBlock`. Full output is in `04_Testing/test_results_2026-12-06.txt`.
-- Browser checks: select; + and ] shifting later blocks; [ refused with a toast; Del, then Ctrl+Z; F2 rename; T with typed times; invalid time text error; double-click on the time label; the ? modal.
+- Browser checks (drag preview): later blocks shift during a resize, and the commit matches the preview; the locked-overrun warning; the drop line, with the move matching it; a drop in place makes no change.
+- Browser checks (keyboard): select; + and ] shifting later blocks; [ refused with a toast; Del, then Ctrl+Z; F2 rename; T with typed times; invalid time text error; double-click on the time label; the ? modal.
 
 ## Known limitations (new)
 - Shortcuts act on the first column in Full-cycle view.

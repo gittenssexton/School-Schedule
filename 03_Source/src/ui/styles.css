@@ -243,3 +243,11 @@ details summary { cursor: pointer; font-size: 12px; color: var(--accent); margin
 .kbd-help td { padding: 4px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
 .kbd-help td:first-child { white-space: nowrap; width: 1%; }
 kbd { display: inline-block; font: 12px ui-monospace, Consolas, monospace; padding: 1px 5px; border: 1px solid #bbb; border-bottom-width: 2px; border-radius: 4px; background: #fafafa; margin: 0 1px; }
+
+/* live drag preview */
+.tl-block.shifted { outline: 1px dashed rgba(0,0,0,.35); outline-offset: -1px; opacity: .9; }
+.tl-drag-readout { position: absolute; left: 4px; z-index: 8; pointer-events: none; font-size: 11px; font-weight: 600;
+  background: #2b2b2b; color: #fff; padding: 2px 6px; border-radius: 4px; width: max-content; max-width: calc(100% - 8px); }
+.tl-drag-readout.bad { background: var(--err); }
+.tl-drop-line { position: absolute; left: 0; right: 0; height: 0; border-top: 3px solid #2563eb; z-index: 8; pointer-events: none; }
+.tl-drop-line span { position: absolute; right: 4px; top: -18px; font-size: 11px; background: #2563eb; color: #fff; padding: 1px 6px; border-radius: 4px; }

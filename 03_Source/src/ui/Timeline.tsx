@@ -66,7 +66,7 @@ export function Timeline(p: Props) {
   const y = (m: number) => (m - lo) * p.scale;
   const tickStep = p.scale >= 2.2 ? 15 : p.scale >= 1.1 ? 30 : 60;
 
-  const [drag, setDrag] = useState<null | { col: string; id: string; mode: 'resize' | 'move'; y0: number; dur0: number; dy: number; moved: boolean }>(null);
+  const [drag, setDrag] = useState<null | { col: string; id: string; mode: 'resize' | 'move'; y0: number; dur0: number; dy: number; moved: boolean; fine: boolean }>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
 
@@ -75,7 +75,7 @@ export function Timeline(p: Props) {
     const onMove = (e: PointerEvent) => {
       const d = dragRef.current!;
       const dy = e.clientY - d.y0;
-      setDrag({ ...d, dy, moved: d.moved || Math.abs(dy) > 4 });
+      setDrag({ ...d, dy, fine: e.shiftKey, moved: d.moved || Math.abs(dy) > 4 });
     };
     const onUp = (e: PointerEvent) => {
       const d = dragRef.current!;
@@ -84,16 +84,11 @@ export function Timeline(p: Props) {
       const col = p.columns.find((c) => c.key === d.col);
       if (!col?.day) return;
       if (d.mode === 'resize') {
-        const snap = e.shiftKey ? 1 : 5;
-        const mins = Math.round(d.dy / p.scale / snap) * snap;
-        p.onResizeCommit?.(d.col, d.id, Math.max(1, d.dur0 + mins));
+        p.onResizeCommit?.(d.col, d.id, d.dur0 + resizeDelta({ ...d, fine: e.shiftKey }));
       } else {
-        const b = col.day.blocks.find((x) => x.id === d.id)!;
-        const centerY = y((b.start + b.end) / 2) + d.dy;
-        const others = col.day.blocks.filter((x) => x.id !== d.id);
-        let idx = others.findIndex((x) => y((x.start + x.end) / 2) > centerY);
-        if (idx < 0) idx = others.length;
-        p.onMoveCommit?.(d.col, d.id, idx);
+        const idx = dropIndex(col.day.blocks, d);
+        const from = col.day.blocks.findIndex((x) => x.id === d.id);
+        if (idx !== from) p.onMoveCommit?.(d.col, d.id, idx);
       }
     };
     window.addEventListener('pointermove', onMove);
@@ -103,6 +98,20 @@ export function Timeline(p: Props) {
       window.removeEventListener('pointerup', onUp);
     };
   }, [drag?.id, drag?.mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Snapped minutes added by a resize drag (never below a 1-minute block). */
+  const resizeDelta = (d: { dy: number; dur0: number; fine: boolean }) => {
+    const snap = d.fine ? 1 : 5;
+    return Math.max(1 - d.dur0, Math.round(d.dy / p.scale / snap) * snap);
+  };
+  /** Index the dragged block would take among the other blocks (by its center). */
+  const dropIndex = (blocks: ResolvedBlock[], d: { id: string; dy: number }) => {
+    const b = blocks.find((x) => x.id === d.id)!;
+    const centerY = y((b.start + b.end) / 2) + d.dy;
+    const others = blocks.filter((x) => x.id !== d.id);
+    const idx = others.findIndex((x) => y((x.start + x.end) / 2) > centerY);
+    return idx < 0 ? others.length : idx;
+  };
 
   const ticks: number[] = [];
   for (let t = Math.ceil(lo / tickStep) * tickStep; t <= hi; t += tickStep) ticks.push(t);
@@ -144,22 +153,59 @@ export function Timeline(p: Props) {
                 <span className="tl-overlay-tag">{o.label} {fmtRange(o.start, o.end)}</span>
               </div>
             ))}
+            {(() => {
+              // Live drag preview. A resize pushes the following blocks up to the next locked block
+              // (locked blocks never move, matching layoutBlocks); a move shows where the block will land.
+              const d = drag && drag.col === c.key && drag.moved ? drag : null;
+              if (!d || !c.day) return null;
+              const blocks = c.day.blocks;
+              const i = blocks.findIndex((x) => x.id === d.id);
+              if (i < 0) return null;
+              const b = blocks[i];
+              if (d.mode === 'resize') {
+                const delta = resizeDelta(d);
+                const end = b.end + delta;
+                const L = blocks.findIndex((x, j) => j > i && x.locked);
+                const lock = L > 0 ? blocks[L] : null;
+                const clash = !!lock && blocks[L - 1].end + delta + lock.passingBefore > lock.start;
+                return (
+                  <div className={`tl-drag-readout ${clash ? 'bad' : ''}`} style={{ top: y(end) + 2 }} role="status">
+                    ends {fmt12(end)} · {b.end - b.start + delta} min ({delta >= 0 ? '+' : '−'}{Math.abs(delta)})
+                    {clash ? ` · runs into locked "${lock!.label}"` : ''}
+                  </div>
+                );
+              }
+              const idx = dropIndex(blocks, d);
+              if (idx === i) return null;
+              const others = blocks.filter((x) => x.id !== d.id);
+              const at = idx === 0 ? others[0].start - others[0].passingBefore : others[idx - 1].end;
+              return (
+                <div className="tl-drop-line" style={{ top: y(at) - 1 }} role="status">
+                  <span>{idx === 0 ? 'move to start' : `after ${blockTitle(p.model, others[idx - 1])}`}</span>
+                </div>
+              );
+            })()}
             {c.day?.blocks.map((b, i) => {
               const prevEnd = i > 0 ? c.day!.blocks[i - 1].end : null;
-              const isDragging = drag && drag.col === c.key && drag.id === b.id && drag.moved;
+              const inCol = drag && drag.col === c.key && drag.moved ? drag : null;
+              const isDragging = !!inCol && inCol.id === b.id;
               let top = y(b.start);
               let h = (b.end - b.start) * p.scale;
-              if (isDragging && drag!.mode === 'resize') {
-                const snap = 5;
-                const mins = Math.round(drag!.dy / p.scale / snap) * snap;
-                h = Math.max(1, (b.end - b.start + mins)) * p.scale;
+              let shift = 0;
+              if (inCol && inCol.mode === 'resize') {
+                const di = c.day!.blocks.findIndex((x) => x.id === inCol.id);
+                const delta = resizeDelta(inCol);
+                if (isDragging) h = (b.end - b.start + delta) * p.scale;
+                else if (i > di && !c.day!.blocks.slice(di + 1, i + 1).some((x) => x.locked)) shift = delta * p.scale;
               }
-              if (isDragging && drag!.mode === 'move') top += drag!.dy;
+              top += shift;
+              if (isDragging && inCol!.mode === 'move') top += inCol!.dy;
               const sel = p.selected?.col === c.key && p.selected.blockId === b.id;
               return (
                 <BlockView key={b.id} model={p.model} b={b} top={top} h={h} scale={p.scale}
-                  passingTop={prevEnd != null && b.passingBefore > 0 ? y(b.start - b.passingBefore) : null}
-                  selected={sel} severity={p.severityByBlock?.[b.id]} dragging={!!isDragging}
+                  passingTop={prevEnd != null && b.passingBefore > 0 ? y(b.start - b.passingBefore) + shift : null}
+                  shifted={shift !== 0}
+                  selected={sel} severity={p.severityByBlock?.[b.id]} dragging={isDragging}
                   editable={!!c.editable} showAudiences={p.showAudiences !== false}
                   editing={p.editing && p.editing.col === c.key && p.editing.blockId === b.id ? p.editing.field : null}
                   onStartEdit={(f) => c.editable && p.onStartEdit?.(c.key, b.id, f)}
@@ -171,7 +217,7 @@ export function Timeline(p: Props) {
                     if (!c.editable) return;
                     e.preventDefault();
                     p.onSelect?.(c.key, b.id);
-                    setDrag({ col: c.key, id: b.id, mode, y0: e.clientY, dur0: b.end - b.start, dy: 0, moved: false });
+                    setDrag({ col: c.key, id: b.id, mode, y0: e.clientY, dur0: b.end - b.start, dy: 0, moved: false, fine: e.shiftKey });
                   }}
                 />
               );
@@ -186,6 +232,7 @@ export function Timeline(p: Props) {
 function BlockView(props: {
   model: Model; b: ResolvedBlock; top: number; h: number; scale: number; passingTop: number | null;
   selected: boolean; severity?: Severity; dragging: boolean; editable: boolean; showAudiences: boolean;
+  shifted?: boolean;
   editing: 'label' | 'time' | null;
   onStartEdit: (f: 'label' | 'time') => void;
   onRename: (label: string) => void;
@@ -195,7 +242,7 @@ function BlockView(props: {
 }) {
   const { model, b, top, h, scale } = props;
   const cls = b.classId ? model.classes.find((c) => c.id === b.classId) : undefined;
-  const title = cls?.name ?? b.label;
+  const title = blockTitle(model, b);
   const dur = b.end - b.start;
   const tip = `${title} (${b.label}) ${fmtRange(b.start, b.end)} · ${dur} min${b.netMinutes > 0 && b.netMinutes !== dur ? ` · ${b.netMinutes} min instruction` : ''}${b.note ? ` · ${b.note}` : ''}`;
 
@@ -234,7 +281,7 @@ function BlockView(props: {
         </div>
       )}
       <div
-        className={`tl-block kind-${b.kind} ${props.selected ? 'sel' : ''} ${props.dragging ? 'dragging' : ''} ${props.severity ? `sev-${props.severity}` : ''}`}
+        className={`tl-block kind-${b.kind} ${props.selected ? 'sel' : ''} ${props.dragging ? 'dragging' : ''} ${props.shifted ? 'shifted' : ''} ${props.severity ? `sev-${props.severity}` : ''}`}
         style={{ top, height: h, ...style }}
         title={tip}
         tabIndex={0}
@@ -357,4 +404,9 @@ function TimeEditor({ start, end, single, onCommit, onCancel }: {
       {err && <span className="tl-edit-err">{err}</span>}
     </span>
   );
+}
+
+/** Name shown on a block: its class name when it has one, otherwise the slot label. */
+function blockTitle(model: Model, b: ResolvedBlock): string {
+  return (b.classId ? model.classes.find((c) => c.id === b.classId)?.name : undefined) ?? b.label;
 }
