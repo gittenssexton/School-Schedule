@@ -112,12 +112,13 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
     if (a === b) return;
     const cyc = model.cycles.find((c) => c.id === ca.cycleId);
     const nameA = className(a), nameB = className(b);
-    onModelChange((m) => E.swapClassesInCycle(m, t.groupId, ca.cycleId, a, b).model);
     setRenameOffer(null);
     if (autoRename) {
-      onModelChange((m) => E.swapClassNames(m, a, b));
+      // one model update = one undo step for swap + rename
+      onModelChange((m) => E.swapClassNames(E.swapClassesInCycle(m, t.groupId, ca.cycleId, a, b).model, a, b));
       setToast({ text: `Swapped on every day of ${cyc?.name ?? 'the cycle'} and renamed: "${nameA}" ↔ "${nameB}". Ctrl+Z to undo.` });
     } else {
+      onModelChange((m) => E.swapClassesInCycle(m, t.groupId, ca.cycleId, a, b).model);
       setRenameOffer({ a, b, nameA, nameB });
       setToast({ text: `Swapped ${nameA} and ${nameB} on every day of ${cyc?.name ?? 'the cycle'}. Ctrl+Z to undo.` });
     }

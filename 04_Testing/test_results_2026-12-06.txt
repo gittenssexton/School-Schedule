@@ -25,6 +25,19 @@
  ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > notes for meetings and duty are preserved
  ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > template is selected by cycle day
  ✓ src/fixtures/fixtures.test.ts > Reference 04 — lettered teacher schedule > no structural issues
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > Day 1 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > Day 2 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > Day 3 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > Day 4 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > Day 5 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > Day 6 matches the printed column
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > dated: the lunch template follows the three-day lunch cycle
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > 2-minute passing, none before the last block
+ ✓ src/fixtures/fixtures.test.ts > Reference 05 — Daily Schedule, three-day lunch rotation > no structural issues
+ ✓ src/fixtures/fixtures.test.ts > Reference 06 — four-day rotation with Unified Arts > matches printed bell times
+ ✓ src/fixtures/fixtures.test.ts > Reference 06 — four-day rotation with Unified Arts > matches the printed rotation grid for all four days
+ ✓ src/fixtures/fixtures.test.ts > Reference 06 — four-day rotation with Unified Arts > lunch is 25 minutes and does not count as instruction
+ ✓ src/fixtures/fixtures.test.ts > Reference 06 — four-day rotation with Unified Arts > no errors and no structural issues
  ✓ src/engine/engine.test.ts > interval math > subtracts half-open intervals
  ✓ src/engine/engine.test.ts > interval math > date helpers are local and stable
  ✓ src/engine/engine.test.ts > acceptance: downstream adjustment > 50 -> 65 min moves all following unlocked blocks +15, no other duration changes
@@ -65,9 +78,14 @@
  ✓ src/engine/engine.test.ts > typed and keyboard time edits > typing a later start adds passing time before the block; earlier than previous end is refused
  ✓ src/engine/engine.test.ts > typed and keyboard time edits > first block moves the day start; locked block moves its anchor
  ✓ src/engine/engine.test.ts > typed and keyboard time edits > nudge keeps length and respects the previous block
+ ✓ src/engine/engine.test.ts > cycle-wide class swap (drag a class in the Full-cycle view) > swapping P2 into Slot 1 on Day 1 readjusts every day of the cycle
+ ✓ src/engine/engine.test.ts > cycle-wide class swap (drag a class in the Full-cycle view) > leaves fixed blocks, other cycles, other groups and notes alone
+ ✓ src/engine/engine.test.ts > cycle-wide class swap (drag a class in the Full-cycle view) > also updates the group's other templates on the same cycle
+ ✓ src/engine/engine.test.ts > cycle-wide class swap (drag a class in the Full-cycle view) > swapping a class with itself changes nothing; swapping twice restores the original
+ ✓ src/engine/engine.test.ts > cycle-wide class swap (drag a class in the Full-cycle view) > renaming to the new order swaps names and short labels; colors stay with each class
 
  Test Files  3 passed (3)
-      Tests  64 passed (64)
-   Start at  22:26:41
-   Duration  551ms (transform 238ms, setup 0ms, collect 367ms, tests 39ms, environment 1ms, prepare 409ms)
+      Tests  82 passed (82)
+   Start at  17:51:37
+   Duration  569ms (transform 262ms, setup 0ms, collect 388ms, tests 51ms, environment 1ms, prepare 374ms)
 
