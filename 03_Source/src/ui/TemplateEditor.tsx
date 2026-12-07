@@ -49,6 +49,8 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
   const [previewDay, setPreviewDay] = useState<Record<string, number>>({});
   const [view, setView] = useState<'day' | 'cycle'>('day');
   const [selected, setSelected] = useState<string | null>(null);
+  // Column the selection was made in (Full-cycle view shows one column per cycle day).
+  const [selCol, setSelCol] = useState<string | null>(null);
 
   const daysFor = (overrideMain?: number): Record<string, number | null> => {
     if (cycleDays) return cycleDays;
@@ -73,8 +75,9 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
     columns.push({ key: 'main', title: t.name, subtitle: date ?? 'template preview', day: resolved, editable: true });
   }
 
+  const activeCol = columns.find((c) => c.key === selCol) ?? columns[0];
   const block = t.blocks.find((b) => b.id === selected) ?? null;
-  const rblock = resolved.blocks.find((b) => b.id === selected);
+  const rblock = activeCol.day?.blocks.find((b) => b.id === selected) ?? resolved.blocks.find((b) => b.id === selected);
 
   const [editing, setEditing] = useState<{ col: string; blockId: string; field: 'label' | 'time' } | null>(null);
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
@@ -118,11 +121,16 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
       const b = t.blocks[idx];
       const step = e.shiftKey ? 1 : 5;
       const k = e.key;
-      const col = columns[0].key;
+      const col = activeCol.key;
       if (e.altKey && k === 'ArrowUp') { e.preventDefault(); onChange(E.moveBlock(t, selected, idx - 1)); }
       else if (e.altKey && k === 'ArrowDown') { e.preventDefault(); onChange(E.moveBlock(t, selected, idx + 1)); }
       else if (k === 'ArrowUp') { e.preventDefault(); setSelected(t.blocks[Math.max(0, idx - 1)].id); }
       else if (k === 'ArrowDown') { e.preventDefault(); setSelected(t.blocks[Math.min(t.blocks.length - 1, idx + 1)].id); }
+      else if ((k === 'ArrowLeft' || k === 'ArrowRight') && !e.altKey && columns.length > 1) {
+        e.preventDefault();
+        const ci = columns.findIndex((c) => c.key === col);
+        setSelCol(columns[Math.max(0, Math.min(columns.length - 1, ci + (k === 'ArrowLeft' ? -1 : 1)))].key);
+      }
       else if (k === 'Home') { e.preventDefault(); setSelected(t.blocks[0].id); }
       else if (k === 'End') { e.preventDefault(); setSelected(t.blocks[t.blocks.length - 1].id); }
       else if (k === 'Enter' || k === 'F2') { e.preventDefault(); setEditing({ col, blockId: selected, field: 'label' }); }
@@ -184,12 +192,12 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
         </div>
         <div className="canvas-wrap">
           <Timeline model={model} columns={columns} scale={scale}
-            selected={selected ? { col: columns[0].key, blockId: selected } : null}
-            onSelect={(_, id) => setSelected(id)}
+            selected={selected ? { col: activeCol.key, blockId: selected } : null}
+            onSelect={(col, id) => { setSelected(id); if (id) setSelCol(col); }}
             onResizeCommit={(_, id, d) => onChange(E.resizeBlock(t, id, d))}
             onMoveCommit={(_, id, to) => onChange(E.moveBlock(t, id, to))}
             editing={editing}
-            onStartEdit={(col, id, field) => { setSelected(id); setEditing({ col, blockId: id, field }); }}
+            onStartEdit={(col, id, field) => { setSelected(id); setSelCol(col); setEditing({ col, blockId: id, field }); }}
             onRename={(_, id, label) => onChange(E.updateBlock(t, id, { label }))}
             onSetTimes={(_, id, s, e) => applyTimes(id, s, e)}
             onEndEdit={() => setEditing(null)}
@@ -237,6 +245,7 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
 const SHORTCUTS: [string[], string][] = [
   [['↑', '↓'], 'Select previous / next block (Home / End = first / last)'],
   [['Tab'], 'Move focus between blocks (selects them)'],
+  [['←', '→'], 'Full-cycle view: move the selection to the previous / next cycle day'],
   [['F2'], 'Rename the selected block (also Enter, or double-click its name)'],
   [['T'], 'Type new start and end times (or double-click the times on the block)'],
   [['+', '−'], 'Make the block 5 min longer / shorter — later blocks move with it'],
