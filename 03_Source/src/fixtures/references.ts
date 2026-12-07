@@ -206,3 +206,116 @@ export function reference04(): Model {
   ];
   return m;
 }
+
+// ---------------------------------------------------------------- Reference 05
+// Six-day letters (as in Ref 04) with an independent three-day lunch rotation and 2-minute passing.
+const LETTERS5 = ['A', 'B', 'C', 'D', 'F', 'G'];
+const slot5 = (k: number) => rot('cy6', Array.from({ length: 6 }, (_, d) => LETTERS5[(d + k) % 6]));
+const LOCKER = 'Locker Time before';
+
+export function reference05(): Model {
+  const m = baseModel('fx_ref05', 'Ref 05 — Daily Schedule, 3-day lunch rotation', {
+    description: 'Eight-block student schedule: six-day lettered rotation (A–G without E), fixed E Lit Lab, and a three-day lunch rotation with 2-minute passing.',
+    fixture: {
+      source: '01_Reference_Schedules/Reference_05.png',
+      transcribed: '2026-12-07',
+      assumptions: [
+        'Rotation rule observed: academic slot k on Day d shows letter ((k − 1 + d − 1) mod 6) of A B C D F G.',
+        'Lunch position repeats every three days (early on Days 1 & 4, middle on 2 & 5, late on 3 & 6), so it is modeled as its own three-day cycle choosing one of three day templates. The two cycles stay aligned unless their snow-day rules differ.',
+        'Passing time is 2 minutes (e.g. 9:10 → 9:12) except as noted.',
+        'Shaded cells: C and G every day, as in Ref 04, so modeled as planning-style (prep) letters; lunches are shaded too.',
+        '"Locker Time" bars are read as a label on the passing time before the block beneath them, stored as a note.',
+        'Blank "Class ___ Room ___" lines are for students to fill in; rename each letter under Classes to fill them.',
+        'Cycle anchors (Day 1 and Lunch 1) set to Monday 2026-12-07 for demonstration only.',
+      ],
+      ambiguities: [
+        'The last two blocks are printed 12:46–1:34 and 1:34–2:25: no passing time and a 51-minute final block, while every other academic block is 48 minutes. Transcribed as printed; possibly a typo for 1:36.',
+        'Day 4: the Locker Time bar above E Lit Lab (11:24) is not clearly visible; it follows the Day 1 pattern here.',
+        'Whether the three-day lunch rotation pauses on snow days like the letter rotation is not shown; both pause here.',
+        'Day 6 lunch shading looks lighter than the other lunches; treated the same.',
+        'When the school day starts (before the 8:22 block) is not printed.',
+      ],
+    },
+  });
+  m.settings.defaultPassing = 2;
+  m.groups = [{ id: 'g_ds', name: 'Students (Daily Schedule)' }];
+  m.classes = [
+    cls('A', 'A', 'A', 'class', 0), cls('B', 'B', 'B', 'class', 1), cls('C', 'C', 'C', 'prep', '#bdbdbd'),
+    cls('D', 'D', 'D', 'class', 4), cls('F', 'F', 'F', 'class', 3), cls('G', 'G', 'G', 'prep', '#bdbdbd'),
+    cls('LL', 'E Lit Lab', 'E', 'class', 6), cls('L', 'Lunch', 'L', 'lunch', '#bdbdbd'),
+  ];
+  m.cycles = [counterCycle('cy6', 'Six-day letter rotation', 6, '2026-12-07'), counterCycle('cyL3', 'Three-day lunch rotation', 3, '2026-12-07')];
+  const head = (p: string, s3Locker: boolean) => [
+    blk(`${p}1`, 'Slot 1', 'class', 48, { content: slot5(0), note: LOCKER }),
+    blk(`${p}2`, 'Slot 2', 'class', 48, { content: slot5(1) }),
+    blk(`${p}3`, 'Slot 3', 'class', 48, { content: slot5(2), ...(s3Locker ? { note: LOCKER } : {}) }),
+  ];
+  const tail = (p: string, s5Locker: boolean) => [
+    blk(`${p}5`, 'Slot 5', 'class', 48, { content: slot5(4), ...(s5Locker ? { note: LOCKER } : {}) }),
+    blk(`${p}6`, 'Slot 6', 'class', 51, { content: slot5(5), passing: 0 }),
+  ];
+  const lunch = (id: string) => blk(id, 'Lunch', 'lunch', 30, { content: fixed('L'), note: LOCKER });
+  const lit = (id: string, locker: boolean) => blk(id, 'E Lit Lab', 'class', 30, { content: fixed('LL'), ...(locker ? { note: LOCKER } : {}) });
+  const sel = (day: number) => ({ selector: { kind: 'cycleDays' as const, cycleId: 'cyL3', days: [day] }, dayEnd: hm(14, 25) });
+  m.templates = [
+    tpl('t_r5_early', 'Early lunch (Days 1 & 4)', 'g_ds', hm(8, 22),
+      [...head('r5e', false), lunch('r5e_l'), lit('r5e_e', true), blk('r5e4', 'Slot 4', 'class', 48, { content: slot5(3) }), ...tail('r5e', true)], sel(1)),
+    tpl('t_r5_mid', 'Middle lunch (Days 2 & 5)', 'g_ds', hm(8, 22),
+      [...head('r5m', true), blk('r5m4', 'Slot 4', 'class', 48, { content: slot5(3) }), lunch('r5m_l'), lit('r5m_e', true), ...tail('r5m', false)], sel(2)),
+    tpl('t_r5_late', 'Late lunch (Days 3 & 6)', 'g_ds', hm(8, 22),
+      [...head('r5l', true), lit('r5l_e', false), blk('r5l4', 'Slot 4', 'class', 48, { content: slot5(3) }), lunch('r5l_l'), ...tail('r5l', true)], sel(3)),
+  ];
+  return m;
+}
+
+// ---------------------------------------------------------------- Reference 06
+// Four-day period rotation with fixed Unified Arts, Advisory and a single lunch.
+export function reference06(): Model {
+  const m = baseModel('fx_ref06', 'Ref 06 — Four-day rotation with Unified Arts', {
+    description: 'Four-day rotation of Periods 1–4 in four academic slots, with breakfast in homeroom, two Unified Arts blocks, Advisory and one lunch at fixed times.',
+    fixture: {
+      source: '01_Reference_Schedules/Reference_06.png',
+      transcribed: '2026-12-07',
+      assumptions: [
+        'Rotation rule observed: academic slot k on Day d shows Period ((k − 1 + d − 1) mod 4) + 1.',
+        'Breakfast/Homeroom, Unified Arts A, Advisory, Lunch and Unified Arts B span all four days at the same times.',
+        'Passing time read from the printed times: none 7:45→8:35 and 11:10→12:00; 3 minutes before Unified Arts A (9:25→9:28) and Advisory (10:13→10:16); 2 minutes before Lunch, Slot 3 and Unified Arts B.',
+        '"Locker Time" bars (before breakfast, before lunch, after lunch) stored as notes on the following block.',
+        'Shaded rows (Breakfast/Homeroom, Unified Arts A and B, Lunch) are non-core; Advisory is unshaded.',
+        'Cycle anchor (Day 1) set to Monday 2026-12-07 for demonstration only.',
+      ],
+      ambiguities: [
+        'Passing time is 3 minutes in the morning and 2 minutes later in the day; reproduced as printed.',
+        'Lunch is 25 minutes (10:43–11:08), shorter than the 30-minute default; one lunch for everyone, no staggered groups shown.',
+        'Unified Arts A and B have blank Class/Room lines: whether different UA subjects rotate within them is not shown.',
+        'No dismissal time is printed; the day is modeled as ending at 1:37 when Unified Arts B ends.',
+        'The first Locker Time bar sits above 7:30 breakfast; its time is not printed.',
+      ],
+    },
+  });
+  m.groups = [{ id: 'g_4d', name: 'Students (four-day rotation)' }];
+  m.classes = [
+    cls('P1', 'Period 1', 'P1', 'class', 0), cls('P2', 'Period 2', 'P2', 'class', 1),
+    cls('P3', 'Period 3', 'P3', 'class', 3), cls('P4', 'Period 4', 'P4', 'class', 4),
+    cls('UA_A', 'Unified Arts A', 'UA-A', 'special', '#c8c8c8'), cls('UA_B', 'Unified Arts B', 'UA-B', 'special', '#c8c8c8'),
+    cls('HR', 'Breakfast in the Classroom / Homeroom', 'HR', 'breakfast', '#d4d4d4'),
+    cls('ADV', 'Advisory / Homeroom', 'ADV', 'homeroom', '#ffffff'), cls('L', 'Lunch', 'L', 'lunch', '#d4d4d4'),
+  ];
+  m.cycles = [counterCycle('cy4', 'Four-day rotation', 4, '2026-12-07')];
+  const P = ['P1', 'P2', 'P3', 'P4'];
+  const slot = (k: number) => rot('cy4', Array.from({ length: 4 }, (_, d) => P[(d + k) % 4]));
+  m.templates = [
+    tpl('t_r6', 'Regular day', 'g_4d', hm(7, 30), [
+      blk('r6_hr', 'Breakfast / Homeroom', 'breakfast', 15, { content: fixed('HR'), note: 'Locker Time before' }),
+      blk('r6_s1', 'Slot 1', 'class', 50, { content: slot(0) }),
+      blk('r6_s2', 'Slot 2', 'class', 50, { content: slot(1) }),
+      blk('r6_uaa', 'Unified Arts A', 'special', 45, { content: fixed('UA_A'), passing: 3 }),
+      blk('r6_adv', 'Advisory', 'homeroom', 25, { content: fixed('ADV'), passing: 3 }),
+      blk('r6_l', 'Lunch', 'lunch', 25, { content: fixed('L'), passing: 2, note: 'Locker Time before' }),
+      blk('r6_s3', 'Slot 3', 'class', 50, { content: slot(2), passing: 2, note: 'Locker Time before' }),
+      blk('r6_s4', 'Slot 4', 'class', 50, { content: slot(3) }),
+      blk('r6_uab', 'Unified Arts B', 'special', 45, { content: fixed('UA_B'), passing: 2 }),
+    ], { dayEnd: hm(13, 37) }),
+  ];
+  return m;
+}

@@ -1,6 +1,6 @@
 // Numeric verification of the four reference fixtures against the printed schedules.
 import { describe, expect, it } from 'vitest';
-import { reference01, reference02, reference03, reference04 } from './references';
+import { reference01, reference02, reference03, reference04, reference05, reference06 } from './references';
 import { resolveTemplate, resolveDate } from '../engine/resolve';
 import { fmt12 } from '../engine/time';
 import { modelIssues } from '../engine/validate';
@@ -128,4 +128,61 @@ describe('Reference 04 — lettered teacher schedule', () => {
     expect(resolveDate(m, 'g_t', '2011-09-07')!.templateId).toBe('t_r4_even');
   });
   it('no structural issues', () => expect(modelIssues(m)).toEqual([]));
+});
+
+describe('Reference 05 — Daily Schedule, three-day lunch rotation', () => {
+  const m = reference05();
+  const printed: Record<number, string[]> = {
+    1: ['A 8:22-9:10', 'B 9:12-10:00', 'C 10:02-10:50', 'L 10:52-11:22', 'E 11:24-11:54', 'D 11:56-12:44', 'F 12:46-1:34', 'G 1:34-2:25'],
+    2: ['B 8:22-9:10', 'C 9:12-10:00', 'D 10:02-10:50', 'F 10:52-11:40', 'L 11:42-12:12', 'E 12:14-12:44', 'G 12:46-1:34', 'A 1:34-2:25'],
+    3: ['C 8:22-9:10', 'D 9:12-10:00', 'F 10:02-10:50', 'E 10:52-11:22', 'G 11:24-12:12', 'L 12:14-12:44', 'A 12:46-1:34', 'B 1:34-2:25'],
+    4: ['D 8:22-9:10', 'F 9:12-10:00', 'G 10:02-10:50', 'L 10:52-11:22', 'E 11:24-11:54', 'A 11:56-12:44', 'B 12:46-1:34', 'C 1:34-2:25'],
+    5: ['F 8:22-9:10', 'G 9:12-10:00', 'A 10:02-10:50', 'B 10:52-11:40', 'L 11:42-12:12', 'E 12:14-12:44', 'C 12:46-1:34', 'D 1:34-2:25'],
+    6: ['G 8:22-9:10', 'A 9:12-10:00', 'B 10:02-10:50', 'E 10:52-11:22', 'C 11:24-12:12', 'L 12:14-12:44', 'D 12:46-1:34', 'F 1:34-2:25'],
+  };
+  const tplFor = (lunchDay: number) => ['t_r5_early', 't_r5_mid', 't_r5_late'][lunchDay - 1];
+  for (let day = 1; day <= 6; day++) {
+    it(`Day ${day} matches the printed column`, () => {
+      const lunchDay = ((day - 1) % 3) + 1;
+      const d = resolveTemplate(m, m.templates.find((t) => t.id === tplFor(lunchDay))!, { cy6: day, cyL3: lunchDay });
+      const got = d.blocks.map((b) => `${m.classes.find((c) => c.id === b.classId)?.short} ${fmt12(b.start)}-${fmt12(b.end)}`);
+      expect(got).toEqual(printed[day]);
+      expect(d.issues.filter((i) => i.severity === 'error')).toEqual([]);
+    });
+  }
+  it('dated: the lunch template follows the three-day lunch cycle', () => {
+    const ids = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14'].map((d) => resolveDate(m, 'g_ds', d)!.templateId);
+    expect(ids).toEqual(['t_r5_early', 't_r5_mid', 't_r5_late', 't_r5_early', 't_r5_mid', 't_r5_late']);
+  });
+  it('2-minute passing, none before the last block', () => {
+    const d = resolveDate(m, 'g_ds', '2026-12-07')!;
+    expect(d.blocks.map((b) => b.passingBefore)).toEqual([0, 2, 2, 2, 2, 2, 2, 0]);
+  });
+  it('no structural issues', () => expect(modelIssues(m)).toEqual([]));
+});
+
+describe('Reference 06 — four-day rotation with Unified Arts', () => {
+  const m = reference06();
+  it('matches printed bell times', () => {
+    expect(rows(atCycleDay(m, 't_r6', 'cy4', 1))).toEqual([
+      'Breakfast / Homeroom|7:30-7:45', 'Slot 1|7:45-8:35', 'Slot 2|8:35-9:25', 'Unified Arts A|9:28-10:13',
+      'Advisory|10:16-10:41', 'Lunch|10:43-11:08', 'Slot 3|11:10-12:00', 'Slot 4|12:00-12:50', 'Unified Arts B|12:52-1:37',
+    ]);
+  });
+  it('matches the printed rotation grid for all four days', () => {
+    const printed = ['P1 P2 P3 P4', 'P2 P3 P4 P1', 'P3 P4 P1 P2', 'P4 P1 P2 P3'];
+    for (let day = 1; day <= 4; day++) {
+      const sh = classesOn(m, atCycleDay(m, 't_r6', 'cy4', day));
+      expect([sh[1], sh[2], sh[6], sh[7]].join(' ')).toBe(printed[day - 1]);
+    }
+  });
+  it('lunch is 25 minutes and does not count as instruction', () => {
+    const l = atCycleDay(m, 't_r6', 'cy4', 1).blocks[5];
+    expect(l.end - l.start).toBe(25);
+    expect(l.netMinutes).toBe(0);
+  });
+  it('no errors and no structural issues', () => {
+    expect(atCycleDay(m, 't_r6', 'cy4', 1).issues.filter((i) => i.severity === 'error')).toEqual([]);
+    expect(modelIssues(m)).toEqual([]);
+  });
 });

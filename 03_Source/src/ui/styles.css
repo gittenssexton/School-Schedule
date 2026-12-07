@@ -256,5 +256,9 @@ kbd { display: inline-block; font: 12px ui-monospace, Consolas, monospace; paddi
 .tl-drag-readout { position: absolute; left: 4px; z-index: 8; pointer-events: none; font-size: 11px; font-weight: 600;
   background: #2b2b2b; color: #fff; padding: 2px 6px; border-radius: 4px; width: max-content; max-width: calc(100% - 8px); }
 .tl-drag-readout.bad { background: var(--err); }
+.tl-swap-target { position: absolute; left: 2px; right: 2px; border: 3px dashed #2563eb; background: rgba(37, 99, 235, .12); border-radius: 6px; z-index: 8; pointer-events: none; }
+.tl-swap-target span { position: absolute; left: 4px; top: 4px; font-size: 11px; background: #2563eb; color: #fff; padding: 1px 6px; border-radius: 4px; white-space: nowrap; max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; }
+.swap-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #eef4ff; border: 1px solid #bcd0f7; border-radius: 8px; padding: 8px 12px; margin: 6px 0; }
+.swap-bar b { font-weight: 600; }
 .tl-drop-line { position: absolute; left: 0; right: 0; height: 0; border-top: 3px solid #2563eb; z-index: 8; pointer-events: none; }
 .tl-drop-line span { position: absolute; right: 4px; top: -18px; font-size: 11px; background: #2563eb; color: #fff; padding: 1px 6px; border-radius: 4px; }

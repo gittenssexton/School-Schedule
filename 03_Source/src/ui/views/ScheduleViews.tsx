@@ -38,6 +38,7 @@ export function CanvasView({ model, update, scale, setScale }: { model: Model; u
       {current && ref ? (
         <TemplateEditor key={current.id} model={model} template={current} scale={scale} setScale={setScale}
           onChange={(t) => update((m) => setTemplate(m, ref, t))}
+          onModelChange={update}
           header={<>
             <label className="field inline"><span>Group</span>
               <select value={groupId} onChange={(e) => { setGroupId(e.target.value); setTplId(model.templates.find((t) => t.groupId === e.target.value)?.id ?? ''); }}>

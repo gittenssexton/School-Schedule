@@ -32,9 +32,14 @@ interface Props {
   header?: React.ReactNode;
   scale: number;
   setScale: (n: number) => void;
+  /** Model-wide edits (cycle-wide class swaps, class renames). Without it, Full-cycle drags reorder slots only. */
+  onModelChange?: (f: (m: Model) => Model) => void;
 }
 
-export function TemplateEditor({ model, template: t, onChange, cycleDays, date, header, scale, setScale }: Props) {
+const AUTO_RENAME_KEY = 'ssb.swapAutoRename';
+const readAutoRename = () => { try { return localStorage.getItem(AUTO_RENAME_KEY) === '1'; } catch { return false; } };
+
+export function TemplateEditor({ model, template: t, onChange, cycleDays, date, header, scale, setScale, onModelChange }: Props) {
   const usedCycleIds = useMemo(() => {
     const s = new Set<string>();
     if (t.selector.kind === 'cycleDays') s.add(t.selector.cycleId);
@@ -81,6 +86,49 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
 
   const [editing, setEditing] = useState<{ col: string; blockId: string; field: 'label' | 'time' } | null>(null);
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
+  // Full-cycle drag behavior: trade two classes on every day (default), or move the time slot itself.
+  const [dragMode, setDragMode] = useState<'swap' | 'reorder'>('swap');
+  const swapOn = view === 'cycle' && columns.length > 1 && !!onModelChange && dragMode === 'swap';
+  const [autoRename, setAutoRename] = useState(readAutoRename);
+  const [renameOffer, setRenameOffer] = useState<{ a: string; b: string; nameA: string; nameB: string } | null>(null);
+  const className = (id: string) => model.classes.find((c) => c.id === id)?.name ?? id;
+
+  /** Drop block `id` on block `targetId` in column `colKey`: their classes trade places on every day of the cycle. */
+  const swapAcrossCycle = (colKey: string, id: string, targetId: string) => {
+    if (!onModelChange) return;
+    const day = columns.find((c) => c.key === colKey)?.day;
+    const ra = day?.blocks.find((b) => b.id === id), rb = day?.blocks.find((b) => b.id === targetId);
+    const ca = t.blocks.find((b) => b.id === id)?.content, cb = t.blocks.find((b) => b.id === targetId)?.content;
+    if (!ra || !rb || !ca || !cb) return;
+    const fixedOne = ca.mode !== 'rotation' ? ra : cb.mode !== 'rotation' ? rb : null;
+    if (fixedOne) {
+      setToast({ err: true, text: `"${fixedOne.label}" is the same every day, so it can't trade places across the cycle. Switch Drag to "Move time slots" to move the slot itself.` });
+      return;
+    }
+    if (ca.mode !== 'rotation' || cb.mode !== 'rotation') return;
+    if (ca.cycleId !== cb.cycleId) { setToast({ err: true, text: 'These two blocks follow different rotations, so they can\'t be swapped.' }); return; }
+    if (!ra.classId || !rb.classId) { setToast({ err: true, text: 'One of these slots is empty on this day. Pick two slots that both have a class.' }); return; }
+    const a = ra.classId, b = rb.classId;
+    if (a === b) return;
+    const cyc = model.cycles.find((c) => c.id === ca.cycleId);
+    const nameA = className(a), nameB = className(b);
+    onModelChange((m) => E.swapClassesInCycle(m, t.groupId, ca.cycleId, a, b).model);
+    setRenameOffer(null);
+    if (autoRename) {
+      onModelChange((m) => E.swapClassNames(m, a, b));
+      setToast({ text: `Swapped on every day of ${cyc?.name ?? 'the cycle'} and renamed: "${nameA}" ↔ "${nameB}". Ctrl+Z to undo.` });
+    } else {
+      setRenameOffer({ a, b, nameA, nameB });
+      setToast({ text: `Swapped ${nameA} and ${nameB} on every day of ${cyc?.name ?? 'the cycle'}. Ctrl+Z to undo.` });
+    }
+  };
+  const applyRename = (always: boolean) => {
+    if (!renameOffer || !onModelChange) return;
+    const { a, b } = renameOffer;
+    onModelChange((m) => E.swapClassNames(m, a, b));
+    if (always) { setAutoRename(true); try { localStorage.setItem(AUTO_RENAME_KEY, '1'); } catch { /* per-device preference only */ } }
+    setRenameOffer(null);
+  };
   const [help, setHelp] = useState(false);
   useEffect(() => {
     if (!toast) return;
@@ -122,6 +170,14 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
       const step = e.shiftKey ? 1 : 5;
       const k = e.key;
       const col = activeCol.key;
+      if (swapOn && e.altKey && e.shiftKey && (k === 'ArrowUp' || k === 'ArrowDown')) {
+        e.preventDefault();
+        const blocks = activeCol.day?.blocks ?? [];
+        const bi = blocks.findIndex((x) => x.id === selected);
+        const nb = blocks[bi + (k === 'ArrowUp' ? -1 : 1)];
+        if (nb) swapAcrossCycle(col, selected, nb.id);
+        return;
+      }
       if (e.altKey && k === 'ArrowUp') { e.preventDefault(); onChange(E.moveBlock(t, selected, idx - 1)); }
       else if (e.altKey && k === 'ArrowDown') { e.preventDefault(); onChange(E.moveBlock(t, selected, idx + 1)); }
       else if (k === 'ArrowUp') { e.preventDefault(); setSelected(t.blocks[Math.max(0, idx - 1)].id); }
@@ -178,6 +234,13 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
               <button className={view === 'cycle' ? 'on' : ''} onClick={() => setView('cycle')}>Full cycle</button>
             </div>
           )}
+          {view === 'cycle' && columns.length > 1 && onModelChange && (
+            <div className="seg" role="group" aria-label="What dragging a block does">
+              <span className="muted small" style={{ padding: '0 6px' }}>Drag:</span>
+              <button className={dragMode === 'swap' ? 'on' : ''} onClick={() => setDragMode('swap')} title="Drop a class on another class: they trade places on every day of the cycle">Swap classes</button>
+              <button className={dragMode === 'reorder' ? 'on' : ''} onClick={() => setDragMode('reorder')} title="Move the time slot itself up or down">Move time slots</button>
+            </div>
+          )}
           {!cycleDays && view === 'day' && usedCycleIds.map((c) => (
             <label key={c.id} className="field inline"><span>{c.name}</span>
               <select value={daysFor()[c.id] ?? 1} onChange={(e) => setPreviewDay({ ...previewDay, [c.id]: Number(e.target.value) })}>
@@ -196,6 +259,8 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
             onSelect={(col, id) => { setSelected(id); if (id) setSelCol(col); }}
             onResizeCommit={(_, id, d) => onChange(E.resizeBlock(t, id, d))}
             onMoveCommit={(_, id, to) => onChange(E.moveBlock(t, id, to))}
+            swapMode={swapOn}
+            onSwapCommit={swapAcrossCycle}
             editing={editing}
             onStartEdit={(col, id, field) => { setSelected(id); setSelCol(col); setEditing({ col, blockId: id, field }); }}
             onRename={(_, id, label) => onChange(E.updateBlock(t, id, { label }))}
@@ -207,10 +272,22 @@ export function TemplateEditor({ model, template: t, onChange, cycleDays, date, 
         </div>
         <p className="muted small help">
           Click a block to select it, double-click its name to rename or its times to retype them. Drag the bottom edge to resize, drag the body to reorder.
+          {swapOn && <> In Full cycle, drop a class on another class to swap them on every day (<kbd>Alt</kbd><kbd>Shift</kbd><kbd>↑</kbd><kbd>↓</kbd> from the keyboard).</>}
           Keyboard: <kbd>↑</kbd><kbd>↓</kbd> select · <kbd>F2</kbd>/<kbd>Enter</kbd> rename · <kbd>T</kbd> type times · <kbd>+</kbd><kbd>−</kbd> end time ·
           <kbd>[</kbd><kbd>]</kbd> move start · <kbd>Del</kbd> delete · <kbd>?</kbd> all shortcuts{' '}
           <button className="link" onClick={() => setHelp(true)}>show all</button>
         </p>
+        {renameOffer && (
+          <div className="swap-bar" role="status">
+            <span>Rename to match the new order? <b>{renameOffer.nameA}</b> → "{renameOffer.nameB}" and <b>{renameOffer.nameB}</b> → "{renameOffer.nameA}". Names change everywhere; each class keeps its colors and teacher.</span>
+            <button className="small primary" onClick={() => applyRename(false)}>Rename</button>
+            <button className="small" onClick={() => applyRename(true)}>Always rename</button>
+            <button className="small" onClick={() => setRenameOffer(null)}>Keep names</button>
+          </div>
+        )}
+        {view === 'cycle' && autoRename && onModelChange && (
+          <p className="muted small">Swaps rename classes automatically. <button className="link" onClick={() => { setAutoRename(false); try { localStorage.removeItem(AUTO_RENAME_KEY); } catch { /* ignore */ } }}>Ask me instead</button></p>
+        )}
         {toast && <div className={`toast ${toast.err ? 'err' : ''}`} role="status">{toast.text}</div>}
         {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       </div>
@@ -252,6 +329,7 @@ const SHORTCUTS: [string[], string][] = [
   [['[', ']'], 'Move the block 5 min earlier / later, keeping its length (also Alt + ← / →)'],
   [['Shift'], 'Hold with + − [ ] for 1-minute steps'],
   [['Alt', '↑ / ↓'], 'Move the block up / down in the order'],
+  [['Alt', 'Shift', '↑ / ↓'], 'Full-cycle view: swap the selected class with the one above / below on every day of the cycle'],
   [['L'], 'Lock / unlock the start time (hard anchor)'],
   [['Ctrl', 'D'], 'Duplicate the block'],
   [['Del'], 'Delete the block (also Backspace); Ctrl+Z brings it back'],

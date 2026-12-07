@@ -29,7 +29,7 @@ src/engine/      pure scheduling engine — no React, fully unit tested
   reports.ts     instructional totals per day/week/cycle, constraint checks, CSV
   persist.ts     export/import with validation + migration hook
   appearance.ts  class identity (colors, 8 patterns, 10 emblems, presets, readable text)
-src/fixtures/    the four reference schedules + a fictional four-grade demo + setup wizard builder
+src/fixtures/    the six reference schedules + a fictional four-grade demo + setup wizard builder
 src/ui/          React UI (store with undo/redo + autosave, timeline canvas, inspector, views)
 ```
 
@@ -53,6 +53,8 @@ src/ui/          React UI (store with undo/redo + autosave, timeline canvas, ins
 | Ref 02 — 7th & 8th six-day rotation | `01_Reference_Schedules/Reference_02.webp` | `› Reference 02` (bells + full 6×6 grid) |
 | Ref 03 — Five-day WIN week | `01_Reference_Schedules/Reference_03.webp` | `› Reference 03` (bells + full weekday grid) |
 | Ref 04 — 2011 Term 1 lettered teacher schedule | `01_Reference_Schedules/Reference_04.png` | `› Reference 04` (all six day columns) |
+| Ref 05 — Daily Schedule, 3-day lunch rotation | `01_Reference_Schedules/Reference_05.png` | `› Reference 05` (all six day columns, lunch cycle, passing) |
+| Ref 06 — Four-day rotation with Unified Arts | `01_Reference_Schedules/Reference_06.png` | `› Reference 06` (bells + full 4-day grid) |
 | Demo — Four grades, shared cafeteria | fictional | engine acceptance tests |
 
 Each fixture's assumptions and ambiguities are stored in the model (`fixture.assumptions` and `fixture.ambiguities`) and shown under Model library → Fixture notes.

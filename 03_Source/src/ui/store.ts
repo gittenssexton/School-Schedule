@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DayTemplate, Model, PersonalPlan } from '../engine/types';
 import { migrate } from '../engine/persist';
-import { reference01, reference02, reference03, reference04 } from '../fixtures/references';
+import { reference01, reference02, reference03, reference04, reference05, reference06 } from '../fixtures/references';
 import { demoFourGrades } from '../fixtures/demo';
 
 const LIB_KEY = 'ssb.library.v1';
@@ -11,10 +11,20 @@ const HISTORY_LIMIT = 100;
 export interface Library {
   activeId: string;
   models: Model[];
+  /** Reference fixture ids this library has already been offered, so a deleted reference is not re-added. */
+  seenFixtures?: string[];
 }
 
 export function seedModels(): Model[] {
-  return [demoFourGrades(), reference02(), reference03(), reference01(), reference04()];
+  return [demoFourGrades(), reference02(), reference03(), reference01(), reference04(), reference05(), reference06()];
+}
+
+/** References added after a library was first saved are offered once (appended), never re-added after deletion. */
+export function addNewReferences(lib: Library): Library {
+  const seed = seedModels();
+  const seen = new Set(lib.seenFixtures ?? ['fx_ref01', 'fx_ref02', 'fx_ref03', 'fx_ref04', ...lib.models.map((m) => m.id)]);
+  const added = seed.filter((m) => m.id.startsWith('fx_') && !seen.has(m.id) && !lib.models.some((x) => x.id === m.id));
+  return { ...lib, models: [...lib.models, ...added], seenFixtures: [...seen, ...seed.map((m) => m.id)].filter((v, i, a) => a.indexOf(v) === i) };
 }
 
 function loadLibrary(): Library {
@@ -25,14 +35,14 @@ function loadLibrary(): Library {
       if (Array.isArray(lib.models) && lib.models.length) {
         lib.models = lib.models.map(migrate);
         if (!lib.models.some((m) => m.id === lib.activeId)) lib.activeId = lib.models[0].id;
-        return lib;
+        return addNewReferences(lib);
       }
     }
   } catch {
     /* fall through to seed */
   }
   const models = seedModels();
-  return { activeId: models[0].id, models };
+  return { activeId: models[0].id, models, seenFixtures: models.map((m) => m.id) };
 }
 
 export type TemplateRef = { type: 'master'; id: string } | { type: 'override'; id: string };
@@ -110,7 +120,7 @@ export function useLibrary() {
 
   const addModel = useCallback((m: Model, activate = true) => {
     setSt((s) => ({
-      lib: { activeId: activate ? m.id : s.lib.activeId, models: [...s.lib.models, m] },
+      lib: { ...s.lib, activeId: activate ? m.id : s.lib.activeId, models: [...s.lib.models, m] },
       past: activate ? [] : s.past, future: activate ? [] : s.future,
     }));
   }, []);
@@ -120,7 +130,7 @@ export function useLibrary() {
       const models = s.lib.models.filter((m) => m.id !== id);
       if (!models.length) models.push(...seedModels());
       const activeId = s.lib.activeId === id ? models[0].id : s.lib.activeId;
-      return { lib: { activeId, models }, past: [], future: [] };
+      return { lib: { ...s.lib, activeId, models }, past: [], future: [] };
     });
   }, []);
 

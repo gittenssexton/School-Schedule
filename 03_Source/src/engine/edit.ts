@@ -1,5 +1,5 @@
 // Pure, immutable edit operations on templates. The UI calls these; tests exercise them directly.
-import type { BlockKind, DayTemplate, EmbeddedActivity, TemplateBlock } from './types';
+import type { BlockKind, DayTemplate, EmbeddedActivity, Model, TemplateBlock } from './types';
 import { layoutBlocks } from './resolve';
 
 let counter = 0;
@@ -168,4 +168,49 @@ export function nudgeBlock(t: DayTemplate, id: string, delta: number, defaultPas
   const s = slots.find((x) => x.id === id);
   if (!s) return { template: t, error: 'Block not found.' };
   return setBlockTimes(t, id, s.start + delta, s.end + delta, defaultPassing);
+}
+
+/**
+ * Swap two classes across a whole rotation: everywhere class `a` appears in a rotating block on `cycleId`
+ * in any of the group's master templates, it becomes `b`, and vice versa. Every cycle day changes together,
+ * so the rotation pattern stays consistent. Notes stay with their day and slot (a meeting is about the time,
+ * not the class). Fixed blocks, other cycles, other groups and one-date overrides are not touched.
+ * Returns how many rotation entries changed.
+ */
+export function swapClassesInCycle(model: Model, groupId: string, cycleId: string, a: string, b: string): { model: Model; changed: number } {
+  if (a === b) return { model, changed: 0 };
+  let changed = 0;
+  const swap = (id: string | null) => (id === a ? b : id === b ? a : id);
+  const templates = model.templates.map((t) => {
+    if (t.groupId !== groupId) return t;
+    return {
+      ...t,
+      blocks: t.blocks.map((blk) => {
+        const c = blk.content;
+        if (c.mode !== 'rotation' || c.cycleId !== cycleId) return blk;
+        return {
+          ...blk,
+          content: {
+            ...c,
+            sequence: c.sequence.map((e) => {
+              const n = swap(e.classId);
+              if (n !== e.classId) changed++;
+              return n === e.classId ? e : { ...e, classId: n };
+            }),
+          },
+        };
+      }),
+    };
+  });
+  return { model: changed ? { ...model, templates } : model, changed };
+}
+
+/** Exchange the names (and short labels) of two classes. Identity — colors, teacher, plans — stays with each class. */
+export function swapClassNames(model: Model, a: string, b: string): Model {
+  const A = model.classes.find((c) => c.id === a), B = model.classes.find((c) => c.id === b);
+  if (!A || !B || a === b) return model;
+  return {
+    ...model,
+    classes: model.classes.map((c) => (c.id === a ? { ...c, name: B.name, short: B.short } : c.id === b ? { ...c, name: A.name, short: A.short } : c)),
+  };
 }

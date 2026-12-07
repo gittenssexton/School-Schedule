@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DayTemplate, Model } from './types';
 import { hm, fmt24, subtractIntervals, addDays, weekday } from './time';
 import { layoutBlocks, resolveTemplate, resolveDate, netInstruction } from './resolve';
-import { resizeBlock, setPassing, moveBlock, splitBlock, duplicateBlock, lockBlock, insertBlock, newBlock, removeBlock, setBlockTimes, nudgeBlock } from './edit';
+import { resizeBlock, setPassing, moveBlock, splitBlock, duplicateBlock, lockBlock, insertBlock, newBlock, removeBlock, setBlockTimes, nudgeBlock, swapClassesInCycle, swapClassNames } from './edit';
 import { cycleDayOn } from './cycles';
 import { cafeteriaIssues, modelIssues, teacherIssues } from './validate';
 import { classTotals, resolveAllGroups } from './reports';
@@ -421,5 +421,58 @@ describe('typed and keyboard time edits', () => {
     expect(durs(r.template, 0)).toEqual([50, 50, 50, 50]);
     expect(starts(r.template, 0)[2]).toBe('09:45');
     expect(nudgeBlock(t, 'c', -5, 0).error).toBeDefined();
+  });
+});
+
+describe('cycle-wide class swap (drag a class in the Full-cycle view)', () => {
+  const build = () => {
+    const m = baseModel('sw', 'swap');
+    m.groups = [{ id: 'g', name: 'G' }, { id: 'h', name: 'Other group' }];
+    m.classes = ['P1', 'P2', 'P3', 'P4', 'X'].map((id, i) => cls(id, id === 'X' ? 'Lab' : `Period ${i + 1}`, id, 'class', i));
+    m.cycles = [counterCycle('c4', 'Four-day', 4, '2026-12-07'), counterCycle('c2', 'Two-day', 2, '2026-12-07')];
+    const P = ['P1', 'P2', 'P3', 'P4'];
+    const slot = (k: number) => rot('c4', Array.from({ length: 4 }, (_, d) => ({ classId: P[(d + k) % 4], ...(k === 0 && d === 2 ? { note: 'Team meeting' } : {}) })));
+    m.templates = [
+      tpl('t1', 'Day A', 'g', hm(8, 0), [blk('s1', 'Slot 1', 'class', 50, { content: slot(0) }), blk('s2', 'Slot 2', 'class', 50, { content: slot(1) }),
+        blk('lab', 'Lab', 'class', 30, { content: fixed('P1') }), blk('s3', 'Slot 3', 'class', 50, { content: slot(2) }), blk('s4', 'Slot 4', 'class', 50, { content: slot(3) }),
+        blk('o', 'Other cycle', 'class', 30, { content: rot('c2', ['P1', 'P2']) })]),
+      tpl('t2', 'Day B (same group)', 'g', hm(8, 0), [blk('b1', 'Slot 1', 'class', 50, { content: slot(0) })]),
+      tpl('t3', 'Other group', 'h', hm(8, 0), [blk('h1', 'Slot 1', 'class', 50, { content: slot(0) })]),
+    ];
+    return m;
+  };
+  const day = (m: Model, d: number) => resolveTemplate(m, m.templates[0], { c4: d, c2: 1 }).blocks.filter((b) => b.id.startsWith('s')).map((b) => b.classId).join(' ');
+
+  it('swapping P2 into Slot 1 on Day 1 readjusts every day of the cycle', () => {
+    const { model, changed } = swapClassesInCycle(build(), 'g', 'c4', 'P1', 'P2');
+    expect(changed).toBe(10); // 2 classes x 4 slots in t1 + 2 in t2 (slot 1 shows each once in 4 days)
+    expect([1, 2, 3, 4].map((d) => day(model, d))).toEqual(['P2 P1 P3 P4', 'P1 P3 P4 P2', 'P3 P4 P2 P1', 'P4 P2 P1 P3']);
+  });
+  it('leaves fixed blocks, other cycles, other groups and notes alone', () => {
+    const before = build();
+    const { model } = swapClassesInCycle(before, 'g', 'c4', 'P1', 'P2');
+    const t1 = model.templates[0];
+    expect(t1.blocks.find((b) => b.id === 'lab')!.content).toEqual({ mode: 'fixed', classId: 'P1' });
+    expect(t1.blocks.find((b) => b.id === 'o')!.content).toEqual(before.templates[0].blocks.find((b) => b.id === 'o')!.content);
+    expect(model.templates[2]).toBe(before.templates[2]);
+    const s1 = t1.blocks[0].content;
+    expect(s1.mode === 'rotation' && s1.sequence[2]).toEqual({ classId: 'P3', note: 'Team meeting' });
+  });
+  it('also updates the group\'s other templates on the same cycle', () => {
+    const { model } = swapClassesInCycle(build(), 'g', 'c4', 'P1', 'P2');
+    const b1 = model.templates[1].blocks[0].content;
+    expect(b1.mode === 'rotation' && b1.sequence.map((e) => e.classId)).toEqual(['P2', 'P1', 'P3', 'P4']);
+  });
+  it('swapping a class with itself changes nothing; swapping twice restores the original', () => {
+    const m = build();
+    expect(swapClassesInCycle(m, 'g', 'c4', 'P1', 'P1')).toEqual({ model: m, changed: 0 });
+    const twice = swapClassesInCycle(swapClassesInCycle(m, 'g', 'c4', 'P1', 'P2').model, 'g', 'c4', 'P1', 'P2').model;
+    expect(twice.templates).toEqual(m.templates);
+  });
+  it('renaming to the new order swaps names and short labels; colors stay with each class', () => {
+    const m = swapClassNames(build(), 'P1', 'P2');
+    const p1 = m.classes.find((c) => c.id === 'P1')!, p2 = m.classes.find((c) => c.id === 'P2')!;
+    expect([p1.name, p1.short, p2.name, p2.short]).toEqual(['Period 2', 'P2', 'Period 1', 'P1']);
+    expect(p1.appearance).toEqual(build().classes[0].appearance);
   });
 });

@@ -30,6 +30,9 @@ interface Props {
   onSelect?: (col: string, blockId: string | null) => void;
   onResizeCommit?: (col: string, blockId: string, duration: number) => void;
   onMoveCommit?: (col: string, blockId: string, toIndex: number) => void;
+  /** Full-cycle editing: dropping a block on another one swaps their classes across the whole cycle instead of reordering slots. */
+  swapMode?: boolean;
+  onSwapCommit?: (col: string, blockId: string, targetId: string) => void;
   severityByBlock?: Record<string, Severity>;
   colWidth?: number;
   showAudiences?: boolean;
@@ -87,6 +90,11 @@ export function Timeline(p: Props) {
       if (d.mode === 'resize') {
         p.onResizeCommit?.(d.col, d.id, d.dur0 + resizeDelta({ ...d, fine: e.shiftKey }));
       } else {
+        if (p.swapMode) {
+          const target = swapTarget(col.day.blocks, d);
+          if (target) p.onSwapCommit?.(d.col, d.id, target.id);
+          return;
+        }
         const idx = dropIndex(col.day.blocks, d);
         const from = col.day.blocks.findIndex((x) => x.id === d.id);
         if (idx !== from) p.onMoveCommit?.(d.col, d.id, idx);
@@ -112,6 +120,13 @@ export function Timeline(p: Props) {
     const others = blocks.filter((x) => x.id !== d.id);
     const idx = others.findIndex((x) => y((x.start + x.end) / 2) > centerY);
     return idx < 0 ? others.length : idx;
+  };
+
+  /** In swap mode: the other block under the dragged block's center, if any. */
+  const swapTarget = (blocks: ResolvedBlock[], d: { id: string; dy: number }) => {
+    const b = blocks.find((x) => x.id === d.id)!;
+    const centerY = y((b.start + b.end) / 2) + d.dy;
+    return blocks.find((x) => x.id !== d.id && x.end > x.start && y(x.start) <= centerY && centerY < y(x.end)) ?? null;
   };
 
   const ticks: number[] = [];
@@ -192,6 +207,15 @@ export function Timeline(p: Props) {
                   <div className={`tl-drag-readout ${clash ? 'bad' : ''}`} style={{ top: y(end) + 2 }} role="status">
                     ends {fmt12(end)} · {b.end - b.start + delta} min ({delta >= 0 ? '+' : '−'}{Math.abs(delta)})
                     {clash ? ` · runs into locked "${lock!.label}"` : ''}
+                  </div>
+                );
+              }
+              if (p.swapMode) {
+                const target = swapTarget(blocks, d);
+                if (!target) return null;
+                return (
+                  <div className="tl-swap-target" style={{ top: y(target.start), height: (target.end - target.start) * p.scale }} role="status">
+                    <span>Swap {blockTitle(p.model, b)} ↔ {blockTitle(p.model, target)} on every day</span>
                   </div>
                 );
               }
