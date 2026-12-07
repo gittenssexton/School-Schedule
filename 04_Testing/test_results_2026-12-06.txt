@@ -1,6 +1,9 @@
 
  RUN  v2.1.8 C:/Users/Dave/Scheduler/03_Source
 
+ ✓ src/ui/overlayLayout.test.ts > overlay label lane > puts each tag level with its band when there is room
+ ✓ src/ui/overlayLayout.test.ts > overlay label lane > pushes a tag down so it never overlaps the one above (input order kept)
+ ✓ src/ui/overlayLayout.test.ts > overlay label lane > gives overlapping bands separate bar slots and reuses a slot once free
  ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > matches printed times
  ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > staggered lunches inside Block 3
  ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > has no errors (only the intentional anchored gaps)
@@ -63,8 +66,8 @@
  ✓ src/engine/engine.test.ts > typed and keyboard time edits > first block moves the day start; locked block moves its anchor
  ✓ src/engine/engine.test.ts > typed and keyboard time edits > nudge keeps length and respects the previous block
 
- Test Files  2 passed (2)
-      Tests  61 passed (61)
-   Start at  21:36:42
-   Duration  553ms (transform 193ms, setup 0ms, collect 288ms, tests 36ms, environment 0ms, prepare 281ms)
+ Test Files  3 passed (3)
+      Tests  64 passed (64)
+   Start at  22:26:41
+   Duration  551ms (transform 238ms, setup 0ms, collect 367ms, tests 39ms, environment 1ms, prepare 409ms)
 

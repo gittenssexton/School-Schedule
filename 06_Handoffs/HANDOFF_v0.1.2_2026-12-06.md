@@ -1,7 +1,7 @@
 # School Schedule Builder — handoff v0.1.2 (2026-12-06)
 
 **From:** Claude (Claude Code, desktop) · **Supersedes:** `HANDOFF_v0.1.1_2026-12-06.md` (read it for the full requirement table, decisions and open questions; everything there still holds unless noted here)
-**Status:** working MVP prototype. 61/61 tests pass, and the new feature was checked in a browser. Not deployed.
+**Status:** working MVP prototype. 64/64 tests pass, and the new feature was checked in a browser. Not deployed.
 
 ## What changed since v0.1.1
 **Keyboard commands and inline editing (owner request: "allow keyboard commands to delete and rename and change times. times labels").**
@@ -29,6 +29,11 @@ The inspector also has **Starts / Ends** time fields.
 - **Reorder:** a blue drop line, labelled with the block it will follow, shows where the block will land. Dropping it back in place makes no change and adds no undo step.
 - **Code:** this is UI only (`Timeline.tsx`: `resizeDelta`, `dropIndex`, `blockTitle`). The engine is unchanged.
 
+**Overlay label lane** (closes the v0.1.1 limitation "overlay labels can partly cover block labels"):
+- Any column with visible overlays gets a 76px lane on the right (`OVERLAY_LANE`). The translucent band still tints the blocks it covers, while the name and time sit in the lane beside a colored bar.
+- `layoutOverlayTags` (`src/ui/overlayLayout.ts`, pure, 3 tests) stacks tags so they never collide and puts time-overlapping bands in side-by-side bar slots.
+- Blocks, passing strips, markers and the hard-stop line stop at the lane via the CSS variable `--lane`.
+
 ## Decisions
 - Typed times use school-style parsing (`parseTime(txt, true)`: "1:20" means 1:20 pm); "13:20" and "1:20 pm" also work.
 - `setBlockTimes` (engine/edit.ts) turns a start/end into template edits without storing start times:
@@ -41,10 +46,12 @@ The inspector also has **Starts / Ends** time fields.
 
 ## Tests
 - 4 new engine tests cover `setBlockTimes` and `nudgeBlock`. Full output is in `04_Testing/test_results_2026-12-06.txt`.
+- Browser checks (overlay lane): the Day builder and Compare grades (four lanes, none on the cafeteria column); the tags fit without truncation.
 - Browser checks (drag preview): later blocks shift during a resize, and the commit matches the preview; the locked-overrun warning; the drop line, with the move matching it; a drop in place makes no change.
 - Browser checks (keyboard): select; + and ] shifting later blocks; [ refused with a toast; Del, then Ctrl+Z; F2 rename; T with typed times; invalid time text error; double-click on the time label; the ? modal.
 
 ## Known limitations (new)
+- The overlay lane widens each column by 76px, so Compare grades with four grades scrolls sideways on narrower screens.
 - Shortcuts act on the first column in Full-cycle view.
 - The inline editor can partly cover the block's class name on short blocks.
 - There are no end-to-end tests for the shortcuts yet (Playwright is still the recommended next step).

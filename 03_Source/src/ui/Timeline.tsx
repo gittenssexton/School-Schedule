@@ -2,9 +2,10 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 /** App-wide switch for overlay bands (header checkbox). */
 export const OverlayVisibility = createContext(true);
-import type { BlockKind, Model, ResolvedBlock, ResolvedDay, Severity } from '../engine/types';
+import type { BlockKind, Model, ResolvedBlock, ResolvedDay, ResolvedOverlay, Severity } from '../engine/types';
 import { fmt12, fmtRange, parseTime } from '../engine/time';
 import { identityStyle, Emblem } from './Identity';
+import { BAR_W, OVERLAY_LANE, layoutOverlayTags } from './overlayLayout';
 
 export const KIND_COLORS: Record<BlockKind, string> = {
   class: '#eef1f6', homeroom: '#e3e3e3', lunch: '#d9d9d9', prep: '#cfcfcf', win: '#d9d2f0', recess: '#d7ecd2',
@@ -53,7 +54,7 @@ function range(columns: TimelineColumn[]): [number, number] {
       hi = Math.max(hi, b.end);
       for (const k of b.children) { lo = Math.min(lo, k.start); hi = Math.max(hi, k.end); }
     }
-    for (const o of c.day.overlays ?? []) { lo = Math.min(lo, o.start); hi = Math.max(hi, o.end); }
+    for (const o of c.day.overlays ?? []) { lo = Math.min(lo, o.start); hi = Math.max(hi, o.end + 20); }
   }
   if (!Number.isFinite(lo)) return [8 * 60, 15 * 60];
   return [Math.floor((lo - 5) / 15) * 15, Math.ceil((hi + 10) / 15) * 15];
@@ -116,13 +117,15 @@ export function Timeline(p: Props) {
   const ticks: number[] = [];
   for (let t = Math.ceil(lo / tickStep) * tickStep; t <= hi; t += tickStep) ticks.push(t);
   const colW = p.colWidth ?? 190;
+  const shownOverlays = (c: TimelineColumn): ResolvedOverlay[] => (overlaysOn ? c.day?.overlays?.filter((o) => o.visible) ?? [] : []);
+  const laneOf = (c: TimelineColumn) => (shownOverlays(c).length ? OVERLAY_LANE : 0);
 
   return (
     <div className="timeline" role="group" aria-label="Schedule timeline">
       <div className="tl-head">
         <div className="tl-ruler-head" />
         {p.columns.map((c) => (
-          <div key={c.key} className="tl-col-head" style={{ width: colW }}>
+          <div key={c.key} className="tl-col-head" style={{ width: colW + laneOf(c) }}>
             <div className="tl-col-title">{c.title}{c.badge && <span className="pill pill-warn">{c.badge}</span>}</div>
             {c.subtitle && <div className="tl-col-sub">{c.subtitle}</div>}
           </div>
@@ -137,7 +140,7 @@ export function Timeline(p: Props) {
           ))}
         </div>
         {p.columns.map((c) => (
-          <div key={c.key} className="tl-col" style={{ width: colW, height }}
+          <div key={c.key} className={`tl-col ${laneOf(c) ? 'has-lane' : ''}`} style={{ width: colW + laneOf(c), height, ['--lane' as string]: `${laneOf(c)}px` }}
             onClick={(e) => { if (e.target === e.currentTarget) p.onSelect?.(c.key, null); }}>
             {ticks.map((t) => <div key={t} className={`tl-grid ${t % 60 === 0 ? 'hour' : ''}`} style={{ top: y(t) }} />)}
             {!c.day && <div className="tl-empty">{c.emptyText ?? 'No school'}</div>}
@@ -146,13 +149,30 @@ export function Timeline(p: Props) {
                 <span>hard stop {fmt12(c.day.dayEnd)}</span>
               </div>
             )}
-            {overlaysOn && c.day?.overlays?.filter((o) => o.visible).map((o) => (
-              <div key={o.id} className={`tl-overlay ${o.reducesInstruction ? 'cuts' : ''}`}
-                style={{ top: y(o.start), height: Math.max(2, (o.end - o.start) * p.scale), ['--ov' as string]: o.color }}
-                title={`${o.label} ${fmtRange(o.start, o.end)}${o.reducesInstruction ? ' · removes instruction time' : ' · overlaps, instruction unchanged'}${o.note ? ` · ${o.note}` : ''}`}>
-                <span className="tl-overlay-tag">{o.label} {fmtRange(o.start, o.end)}</span>
-              </div>
-            ))}
+            {(() => {
+              // Overlay bands tint the blocks they cover; their labels live in a lane to the right so
+              // they never hide block names, times or nested activities.
+              const ovs = shownOverlays(c);
+              if (!ovs.length) return null;
+              const { tags } = layoutOverlayTags(ovs, y);
+              return ovs.map((o, i) => {
+                const tip = `${o.label} ${fmtRange(o.start, o.end)}${o.reducesInstruction ? ' · removes instruction time' : ' · overlaps, instruction unchanged'}${o.note ? ` · ${o.note}` : ''}`;
+                const top = y(o.start);
+                const bh = Math.max(2, (o.end - o.start) * p.scale);
+                const style = { ['--ov' as string]: o.color };
+                return (
+                  <div key={o.id} className="tl-overlay-set" style={style}>
+                    <div className={`tl-overlay ${o.reducesInstruction ? 'cuts' : ''}`} style={{ top, height: bh }} title={tip} />
+                    <div className="tl-overlay-bar" style={{ top, height: bh, left: `calc(100% - var(--lane) + ${2 + tags[i].bar * (BAR_W + 1)}px)` }} title={tip} />
+                    <div className="tl-overlay-tag" title={tip}
+                      style={{ top: tags[i].tagTop, left: `calc(100% - var(--lane) + ${4 + (tags[i].bar + 1) * (BAR_W + 1)}px)` }}>
+                      <b>{o.label}</b>
+                      <span>{fmtRange(o.start, o.end)}</span>
+                    </div>
+                  </div>
+                );
+              });
+            })()}
             {(() => {
               // Live drag preview. A resize pushes the following blocks up to the next locked block
               // (locked blocks never move, matching layoutBlocks); a move shows where the block will land.

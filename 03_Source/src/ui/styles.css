@@ -214,15 +214,22 @@ details summary { cursor: pointer; font-size: 12px; color: var(--accent); margin
 
 /* overlays: translucent bands drawn over blocks */
 .tl-overlay {
-  position: absolute; left: 0; right: 0; z-index: 7; pointer-events: none;
+  position: absolute; left: 0; right: var(--lane, 0px); z-index: 7; pointer-events: none;
   background: color-mix(in srgb, var(--ov) 18%, transparent);
   border-top: 2px solid var(--ov); border-bottom: 2px solid var(--ov);
 }
 .tl-overlay.cuts { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ov) 40%, transparent) 0 6px, color-mix(in srgb, var(--ov) 18%, transparent) 6px 12px); }
+/* label lane: colored bar spanning the band, tag beside it (stacked so tags never overlap) */
+.tl-overlay-bar { position: absolute; width: 4px; border-radius: 2px; background: var(--ov); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
 .tl-overlay-tag {
-  position: absolute; right: 3px; top: 1px; font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 3px;
-  background: var(--ov); color: #141414; white-space: nowrap; max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis;
+  position: absolute; right: 2px; display: flex; flex-direction: column; font-size: 10px; line-height: 1.15; padding: 1px 4px;
+  border-left: 3px solid var(--ov); background: color-mix(in srgb, var(--ov) 22%, #fff); color: #141414; border-radius: 0 3px 3px 0; overflow: hidden;
 }
+.tl-overlay-tag b, .tl-overlay-tag span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-overlay-tag span { font-variant-numeric: tabular-nums; color: #333; }
+.tl-col.has-lane .tl-block, .tl-col.has-lane .tl-passing { right: calc(3px + var(--lane)); }
+.tl-col.has-lane .tl-marker, .tl-col.has-lane .tl-hardstop { right: var(--lane); }
+.tl-col.has-lane::after { content: ''; position: absolute; top: 0; bottom: 0; right: var(--lane); border-right: 1px dotted #e2dfd8; pointer-events: none; }
 .ov-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; border: 1px solid rgba(0,0,0,.3); }
 .overlay-ed { border: 1px solid #eceae5; border-radius: 8px; padding: 8px; margin: 8px 0; }
 @media print { .tl-overlay, .tl-overlay-tag { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
