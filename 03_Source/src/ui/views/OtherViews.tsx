@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { askConfirm, inClaude, printView } from '../host';
 import type { MeasurePeriod, Model, PersonalPlan } from '../../engine/types';
 import { classTotals, dayToCSV, resolveAllGroups, resolveCycle, primaryCycle } from '../../engine/reports';
 import { resolveDate } from '../../engine/resolve';
@@ -34,7 +35,7 @@ export function ReportsView({ model, date, setDate, scale, setScale }: { model: 
         </div>
         {period !== 'cycle' && <input type="date" value={date} onChange={(e) => isValidISO(e.target.value) && setDate(e.target.value)} />}
         <button onClick={() => download(`${model.name}-${period}.csv`, dayToCSV(model, days), 'text/csv')}>Export CSV</button>
-        <button onClick={() => window.print()}>Print / PDF</button>
+        <button onClick={() => void printView(`${model.name} ${period}`)} title={inClaude() ? 'Saves a printable page: open it and print from your browser' : undefined}>{inClaude() ? 'Printable page' : 'Print / PDF'}</button>
         <ScaleControl scale={scale} setScale={setScale} />
       </div>
       <div className="print-only print-title">
@@ -231,7 +232,7 @@ export function LibraryView({ lib, model, selectModel, addModel, removeModel, re
                   <button disabled={m.id === model.id} onClick={() => selectModel(m.id)}>{m.id === model.id ? 'Open' : 'Open'}</button>
                   <button onClick={() => addModel(duplicateModel(m), false)}>Duplicate</button>
                   <button onClick={() => download(`${m.name.replace(/[^\w-]+/g, '_')}.json`, exportModel(m))}>Export</button>
-                  <button className="danger" onClick={() => confirm(`Delete "${m.name}" from this browser? Export it first if you want a copy.`) && removeModel(m.id)}>Delete</button>
+                  <button className="danger" onClick={async () => { if (await askConfirm(inClaude() ? `Delete "${m.name}"? It is removed from every device you use. Export it first if you want a copy.` : `Delete "${m.name}" from this browser? Export it first if you want a copy.`)) removeModel(m.id); }}>Delete</button>
                 </td>
               </tr>
             );

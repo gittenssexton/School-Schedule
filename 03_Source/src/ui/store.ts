@@ -135,12 +135,26 @@ export function useLibrary() {
   }, []);
 
   const renameModel = useCallback((id: string, name: string) => {
-    setSt((s) => ({ ...s, lib: { ...s.lib, models: s.lib.models.map((m) => (m.id === id ? { ...m, name } : m)) } }));
+    setSt((s) => ({ ...s, lib: { ...s.lib, models: s.lib.models.map((m) => (m.id === id ? { ...m, name, updatedAt: new Date().toISOString() } : m)) } }));
+  }, []);
+
+  /**
+   * Replace the models with a list merged from account sync (another device's changes). Not an undo step:
+   * if the open model itself changed, its undo history no longer applies and is cleared.
+   */
+  const setModelsFromSync = useCallback((models: Model[]) => {
+    setSt((s) => {
+      const activeId = models.some((m) => m.id === s.lib.activeId) ? s.lib.activeId : models[0].id;
+      const before = s.lib.models.find((m) => m.id === s.lib.activeId);
+      const after = models.find((m) => m.id === activeId);
+      const keepHistory = activeId === s.lib.activeId && before === after;
+      return { lib: { ...s.lib, activeId, models }, past: keepHistory ? s.past : [], future: keepHistory ? s.future : [] };
+    });
   }, []);
 
   return {
     lib, model, update, undo, redo, canUndo: st.past.length > 0, canRedo: st.future.length > 0, saved,
-    selectModel, addModel, removeModel, renameModel,
+    selectModel, addModel, removeModel, renameModel, setModelsFromSync,
   };
 }
 
@@ -163,14 +177,5 @@ export function usePersonalPlans() {
   return { plans, setPlans };
 }
 
-export function download(filename: string, text: string, type = 'application/json') {
-  const blob = new Blob([text], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+// Files go through host.tsx so saving also works inside claude.ai.
+export { download } from './host';

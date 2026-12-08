@@ -23,6 +23,13 @@ npm run build
 ```
 CI (`.github/workflows/test.yml`) runs typecheck, tests and build on every push and pull request.
 
+### Publishing as a claude.ai artifact
+The owner keeps one private artifact running this build; its link is in the owner's notes, not in this public repo.
+1. Run `npm run build` in `03_Source/`. It produces `dist/` with relative asset paths (`base: './'`).
+2. Republish all files of `dist/` with mode `replace`, so old hashed assets are removed.
+3. The declared capabilities are `db`, `user` and `downloads`. Keep the default db rules: each person's `data/users/<id>/` subtree stays private.
+4. Do not share the artifact or make it public without the owner's approval.
+
 ## Architecture in one minute
 - `src/engine/` is pure TypeScript with no React or DOM. All schedule logic lives here and is unit tested.
   - Times are **integer minutes since local midnight**; dates are **local ISO strings**; intervals are **half-open [start, end)**. Never convert bell times to UTC.
@@ -34,6 +41,11 @@ CI (`.github/workflows/test.yml`) runs typecheck, tests and build on every push 
   - Date overrides are full copies of a template for one date and group; they must never change `model.templates`.
 - `src/fixtures/` holds the four reference transcriptions, a fictional demo, and the setup-wizard model builder.
 - `src/ui/` is React. `store.ts` holds the model library with undo/redo and debounced localStorage autosave. Personal plans use a separate storage key and must never change a model.
+- `src/sync/` is account sync, active only inside a claude.ai artifact (`window.claude` present); elsewhere it does nothing.
+  - `core.ts` holds the pure merge rules (newest edit wins, first-contact local edits kept as "(from this device)", tombstones, three-way merge of plans).
+  - `account.ts` moves documents in the person's private `data/users/<id>/` store: `ssb_m_<modelId>`, `ssb_meta`, `ssb_personal`.
+  - Both are tested, `account.test.ts` against a fake store standing in for two devices. Remote changes reach the library through `setModelsFromSync`, which is not an undo step.
+- `src/ui/host.tsx` covers what the artifact frame blocks. Never call `confirm`/`prompt`/`alert` or `window.print`, and never start a download directly. Use `askConfirm`/`askText`/`notify`, `download` (the `downloads` capability inside claude.ai) and `printView`.
 - The data model is in `src/engine/types.ts`. When you change the persisted shape, bump `MODEL_VERSION` and extend `migrate()` in `persist.ts`.
 
 ## Conventions

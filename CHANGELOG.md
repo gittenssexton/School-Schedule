@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 ### Added
+- **Account sync (claude.ai artifact):** when the app runs as a claude.ai artifact, the model library and personal lesson plans sync through the person's private account storage, so they follow them across devices.
+  - **Merge rules:** the newest edit of a model wins. Edits made on a device before its first sync are kept as a "(from this device)" copy. Deletions leave a tombstone, so an offline device can't bring a model back. Personal plans merge per plan.
+  - **Status:** the header shows whether you are synced, syncing or offline. Run locally, nothing changes.
+  - **Code:** `src/sync/`, with 14 tests including a two-device fake store.
+- **Artifact-safe dialogs and files:** `src/ui/host.tsx`.
+  - Confirmations and names use in-app dialogs instead of browser pop-ups.
+  - Exports go through the claude.ai downloads capability there.
+  - "Print / PDF" becomes "Printable page" inside claude.ai, where printing is blocked; it saves a printable HTML file.
 - **Swap classes across the whole cycle (Full-cycle view):** drop one class on another in any day's column and the two trade places on every day of the rotation, in every day template of that group. Fixed blocks (lunch, homeroom, labs), other rotations, other groups and one-date overrides are left alone, and notes stay with their day and time. A bar then offers to rename the two classes to match the new order (Rename / Always rename / Keep names); renaming swaps names and short labels everywhere while colors and teachers stay with each class. A "Drag: Swap classes | Move time slots" switch keeps the old slot-reordering drag. Keyboard: Alt+Shift+↑/↓. Engine: `swapClassesInCycle` and `swapClassNames` in `edit.ts`, with 5 tests.
 - Cycle swap follow-ups: with "Always rename" on, the swap and rename are one undo step; the swap drop highlight stays clear of the overlay label lane.
 - **Reference 05 — Daily Schedule, three-day lunch rotation** and **Reference 06 — four-day rotation with Unified Arts**, transcribed from two new owner sheets with 13 fixture tests (every printed time and every day column). Existing saved libraries receive new references once (`addNewReferences` in `store.ts`); a reference the user deleted is not re-added.

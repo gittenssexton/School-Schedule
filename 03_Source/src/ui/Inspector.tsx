@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { notify } from './host';
 import type { BlockContent, BlockKind, DayTemplate, EmbeddedActivity, Model, ResolvedBlock, TemplateBlock, ValidationIssue } from '../engine/types';
 import { BLOCK_KINDS } from '../engine/types';
 import { fmt24, fmtRange, parseTime } from '../engine/time';
@@ -120,7 +121,7 @@ export function Inspector({ model, template: t, block: b, resolved: r, issues, o
                 else if (m === 'fixed') setContent({ mode: 'fixed', classId: model.classes[0]?.id ?? '' });
                 else {
                   const cy = model.cycles[0];
-                  if (!cy) return alert('Create a rotation cycle in Setup first.');
+                  if (!cy) { void notify('Create a rotation cycle in Setup first.'); return; }
                   setContent({ mode: 'rotation', cycleId: cy.id, sequence: Array.from({ length: cy.length }, () => ({ classId: null })) });
                 }
               }}>{m === 'none' ? 'Label only' : m === 'fixed' ? 'Same class every day' : 'Rotates'}</button>

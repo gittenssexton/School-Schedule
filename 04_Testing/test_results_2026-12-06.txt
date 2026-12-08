@@ -4,6 +4,15 @@
  ✓ src/ui/overlayLayout.test.ts > overlay label lane > puts each tag level with its band when there is room
  ✓ src/ui/overlayLayout.test.ts > overlay label lane > pushes a tag down so it never overlaps the one above (input order kept)
  ✓ src/ui/overlayLayout.test.ts > overlay label lane > gives overlapping bands separate bar slots and reuses a slot once free
+ ✓ src/sync/core.test.ts > account sync: models > document ids only use characters the store allows
+ ✓ src/sync/core.test.ts > account sync: models > a model only in the store is added; identical copies just become synced
+ ✓ src/sync/core.test.ts > account sync: models > first contact: the store copy wins and a locally edited copy is kept, never lost
+ ✓ src/sync/core.test.ts > account sync: models > first contact with an untouched built-in model: replaced without a copy
+ ✓ src/sync/core.test.ts > account sync: models > after first contact the newer edit wins
+ ✓ src/sync/core.test.ts > account sync: models > local deletes are queued; remote deletes remove the model unless it was edited afterwards
+ ✓ src/sync/core.test.ts > account sync: models > a stale copy in the store does not bring back a model deleted here
+ ✓ src/sync/core.test.ts > account sync: personal plans > first sync keeps plans from both devices
+ ✓ src/sync/core.test.ts > account sync: personal plans > a change on one side wins; a delete on one side sticks; both changed → store wins
  ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > matches printed times
  ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > staggered lunches inside Block 3
  ✓ src/fixtures/fixtures.test.ts > Reference 01 — extended homeroom > has no errors (only the intentional anchored gaps)
@@ -83,9 +92,14 @@
  ✓ src/engine/engine.test.ts > cycle-wide class swap (drag a class in the Full-cycle view) > also updates the group's other templates on the same cycle
  ✓ src/engine/engine.test.ts > cycle-wide class swap (drag a class in the Full-cycle view) > swapping a class with itself changes nothing; swapping twice restores the original
  ✓ src/engine/engine.test.ts > cycle-wide class swap (drag a class in the Full-cycle view) > renaming to the new order swaps names and short labels; colors stay with each class
+ ✓ src/sync/account.test.ts > account sync between two devices (fake store) > a new device downloads the library; edits and deletes travel both ways
+ ✓ src/sync/account.test.ts > account sync between two devices (fake store) > local edits made before first sync are kept as a copy, not overwritten
+ ✓ src/sync/account.test.ts > account sync between two devices (fake store) > a device that was offline does not bring back a model deleted elsewhere
+ ✓ src/sync/account.test.ts > account sync between two devices (fake store) > personal plans sync and merge
+ ✓ src/sync/account.test.ts > account sync between two devices (fake store) > a full store is reported and nothing local is lost
 
- Test Files  3 passed (3)
-      Tests  82 passed (82)
-   Start at  17:51:37
-   Duration  569ms (transform 262ms, setup 0ms, collect 388ms, tests 51ms, environment 1ms, prepare 374ms)
+ Test Files  5 passed (5)
+      Tests  96 passed (96)
+   Start at  19:31:31
+   Duration  653ms (transform 483ms, setup 0ms, collect 816ms, tests 92ms, environment 1ms, prepare 677ms)
 

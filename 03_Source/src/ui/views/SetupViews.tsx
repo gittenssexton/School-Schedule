@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { askConfirm } from '../host';
 import type { AdvanceRule, Appearance, BlockKind, ClassDef, Cycle, MeasurePeriod, Model, Overlay, Teacher } from '../../engine/types';
 import { BLOCK_KINDS } from '../../engine/types';
 import { ICONS, PATTERNS, PRESETS, autoAppearance, defaultAppearance } from '../../engine/appearance';
@@ -24,10 +25,10 @@ export function ClassesView({ model, update }: { model: Model; update: Update })
     update((m) => ({ ...m, classes: [...m.classes, { id, name: 'New class', short: 'NEW', kind: 'class', appearance: defaultAppearance(m.classes.length) }] }));
     setSel(id);
   };
-  const remove = () => {
+  const remove = async () => {
     if (!c) return;
     const used = model.templates.some((t) => t.blocks.some((b) => (b.content.mode === 'fixed' && b.content.classId === c.id) || (b.content.mode === 'rotation' && b.content.sequence.some((s) => s.classId === c.id))));
-    if (used && !confirm(`${c.name} is used in day templates. Delete anyway? Those slots will show as empty.`)) return;
+    if (used && !(await askConfirm(`${c.name} is used in day templates. Delete anyway? Those slots will show as empty.`))) return;
     update((m) => ({ ...m, classes: m.classes.filter((x) => x.id !== c.id) }));
     setSel(model.classes.find((x) => x.id !== c.id)?.id ?? '');
   };
@@ -193,8 +194,8 @@ export function SetupView({ model, update }: { model: Model; update: Update }) {
                 templates: [...m.templates, ...m.templates.filter((t) => t.groupId === g.id).map((t) => ({ ...JSON.parse(JSON.stringify(t)), id: uid('tpl'), groupId: id }))],
               }));
             }}>Duplicate with templates</button>
-            <button className="danger small" onClick={() => {
-              if (!confirm(`Delete ${g.name} and its templates?`)) return;
+            <button className="danger small" onClick={async () => {
+              if (!(await askConfirm(`Delete ${g.name} and its templates?`))) return;
               update((m) => ({ ...m, groups: m.groups.filter((x) => x.id !== g.id), templates: m.templates.filter((t) => t.groupId !== g.id), overrides: m.overrides.filter((o) => o.groupId !== g.id) }));
             }}>✕</button>
           </div>
@@ -241,7 +242,7 @@ export function SetupView({ model, update }: { model: Model; update: Update }) {
                     ))}</span>;
                   })()}
                 </td>
-                <td><button className="danger small" onClick={() => confirm(`Delete template "${t.name}"?`) && update((m) => ({ ...m, templates: m.templates.filter((x) => x.id !== t.id) }))}>✕</button></td>
+                <td><button className="danger small" onClick={async () => (await askConfirm(`Delete template "${t.name}"?`)) && update((m) => ({ ...m, templates: m.templates.filter((x) => x.id !== t.id) }))}>✕</button></td>
               </tr>
             ))}
           </tbody>
@@ -277,7 +278,7 @@ export function SetupView({ model, update }: { model: Model; update: Update }) {
                   </select>
                 </label>
               ))}
-              <button className="danger small" onClick={() => confirm(`Delete cycle "${c.name}"? Rotating blocks that use it will show empty.`) && update((m) => ({ ...m, cycles: m.cycles.filter((x) => x.id !== c.id) }))}>Delete cycle</button>
+              <button className="danger small" onClick={async () => (await askConfirm(`Delete cycle "${c.name}"? Rotating blocks that use it will show empty.`)) && update((m) => ({ ...m, cycles: m.cycles.filter((x) => x.id !== c.id) }))}>Delete cycle</button>
             </div>
           </div>
         ))}

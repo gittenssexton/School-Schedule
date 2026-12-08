@@ -18,7 +18,9 @@ npm test         # engine + fixture tests (Vitest)
 npm run build    # type-check + production build to 03_Source/dist
 ```
 
-Data is saved only in the browser you use (localStorage). Use **Model library → Export** to keep a JSON copy.
+Run locally, data is saved only in the browser you use (localStorage). Use **Model library → Export** to keep a JSON copy.
+
+When the same build is opened as a claude.ai artifact, models and personal lesson plans also sync through the signed-in person's **private** Claude account storage, so the library follows them across phone, tablet and laptop. Nobody else, the artifact's owner included, can read another person's synced data. See "Publishing as a claude.ai artifact" in [CLAUDE.md](CLAUDE.md).
 
 ## What it does
 - **Day builder:** create, duplicate, split, reorder, resize, lock and nest blocks of any type. Changing a block's length moves every later block by the same amount, and other classes never get shorter to make room. Locked times stay fixed, and any overrun is reported to the exact minute.

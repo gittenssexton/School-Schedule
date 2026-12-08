@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLibrary, usePersonalPlans } from './store';
+import { useAccountSync } from '../sync/account';
+import { DialogHost } from './host';
 import { CanvasView, CompareView, TodayView } from './views/ScheduleViews';
 import { ClassesView, SetupView } from './views/SetupViews';
 import { LibraryView, PlannerView, ReportsView } from './views/OtherViews';
@@ -28,6 +30,8 @@ function initialDate(model: { cycles: { anchorDate: string }[] }) {
 export default function App() {
   const L = useLibrary();
   const { plans, setPlans } = usePersonalPlans();
+  // Inside claude.ai: keep models and personal plans in the person's private account storage (no-op elsewhere).
+  const sync = useAccountSync({ models: L.lib.models, plans, setModels: L.setModelsFromSync, setPlans });
   const [tab, setTab] = useState<Tab>(() => {
     try { return (localStorage.getItem('ssb.tab') as Tab) || 'canvas'; } catch { return 'canvas'; }
   });
@@ -67,7 +71,9 @@ export default function App() {
         <label className="check overlay-toggle" title="Show breakfast, lunch-wave, recess and other overlay bands (edit them in Setup → Overlays)">
           <input type="checkbox" checked={overlaysOn} onChange={(e) => setOverlaysOn(e.target.checked)} /> Overlays ({(m.overlays ?? []).length})
         </label>
-        <span className={`save ${L.saved}`}>{L.saved === 'saved' ? 'Saved locally' : L.saved === 'saving' ? 'Saving…' : 'Save failed'}</span>
+        {sync.kind === 'local' && !sync.text
+          ? <span className={`save ${L.saved}`}>{L.saved === 'saved' ? 'Saved locally' : L.saved === 'saving' ? 'Saving…' : 'Save failed'}</span>
+          : <span className={`save sync-${sync.kind}`} role="status" title="Models and personal plans sync through your private Claude account storage">{sync.text}</span>}
       </header>
       <nav className="tabs no-print" role="tablist">
         {TABS.map(([k, label]) => (
@@ -86,6 +92,7 @@ export default function App() {
         {tab === 'library' && <LibraryView lib={L.lib} model={m} selectModel={L.selectModel} addModel={L.addModel} removeModel={L.removeModel} renameModel={L.renameModel} />}
       </main>
       </OverlayVisibility.Provider>
+      <DialogHost />
     </div>
   );
 }

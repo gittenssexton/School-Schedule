@@ -46,6 +46,9 @@ code { background: #eee; padding: 1px 4px; border-radius: 3px; }
 .overlay-toggle { margin-left: auto; color: #fff; font-size: 12px; }
 .save.saving { color: #ffe08a; }
 .save.error { color: #ff9b94; }
+.save.sync-syncing, .save.sync-connecting { color: #ffe08a; }
+.save.sync-problem { color: #ff9b94; }
+.save.sync-local { color: #d8d8d8; }
 .tabs { display: flex; gap: 2px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .tabs button { border: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 10px 12px; background: none; white-space: nowrap; }
 .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); background: none; font-weight: 600; }

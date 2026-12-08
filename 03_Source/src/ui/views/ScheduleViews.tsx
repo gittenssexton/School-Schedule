@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { askText } from '../host';
 import type { CalendarKind, DayTemplate, Model, ResolvedDay } from '../../engine/types';
 import { addDays, fmt12, fmtRange, isValidISO, WEEKDAY_NAMES, weekday } from '../../engine/time';
 import { allCycleDays, cycleDayLabel, cycleDayOn } from '../../engine/cycles';
@@ -21,8 +22,8 @@ export function CanvasView({ model, update, scale, setScale }: { model: Model; u
   const current = model.templates.find((t) => t.id === tplId && t.groupId === groupId) ?? groupTemplates[0];
   const ref: TemplateRef | null = current ? { type: 'master', id: current.id } : null;
 
-  const newTemplate = () => {
-    const name = prompt('Name for the new day template (e.g. "Early release")', 'New day');
+  const newTemplate = async () => {
+    const name = await askText('Name for the new day template (e.g. "Early release")', 'New day');
     if (!name) return;
     const t: DayTemplate = current
       ? { ...cloneTemplate(current, false), name, selector: { kind: 'manual' } }
