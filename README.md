@@ -18,7 +18,9 @@ npm test         # engine + fixture tests (Vitest)
 npm run build    # type-check + production build to 03_Source/dist
 ```
 
-Run locally, data is saved only in the browser you use (localStorage). Use **Model library → Export** to keep a JSON copy.
+**Try it:** https://gittenssexton.github.io/School-Schedule/ (public copy built from `main`; it ships only fictional demo data and the structure of the reference schedules).
+
+Run locally or from GitHub Pages, data is saved only in the browser you use (localStorage). Use **Model library → Export** to keep a JSON copy.
 
 When the same build is opened as a claude.ai artifact, models and personal lesson plans also sync through the signed-in person's **private** Claude account storage, so the library follows them across phone, tablet and laptop. Nobody else, the artifact's owner included, can read another person's synced data. See "Publishing as a claude.ai artifact" in [CLAUDE.md](CLAUDE.md).
 

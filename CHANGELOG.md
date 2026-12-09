@@ -4,6 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 ### Added
+- **Public copy on GitHub Pages:** https://gittenssexton.github.io/School-Schedule/, rebuilt from `main` after the tests pass (`.github/workflows/pages.yml`). Data stays in each visitor's browser there.
 - **Account sync (claude.ai artifact):** when the app runs as a claude.ai artifact, the model library and personal lesson plans sync through the person's private account storage, so they follow them across devices.
   - **Merge rules:** the newest edit of a model wins. Edits made on a device before its first sync are kept as a "(from this device)" copy. Deletions leave a tombstone, so an offline device can't bring a model back. Personal plans merge per plan.
   - **Status:** the header shows whether you are synced, syncing or offline. Run locally, nothing changes.

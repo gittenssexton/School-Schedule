@@ -23,6 +23,9 @@ npm run build
 ```
 CI (`.github/workflows/test.yml`) runs typecheck, tests and build on every push and pull request.
 
+### GitHub Pages (owner-approved public copy)
+`.github/workflows/pages.yml` rebuilds and publishes `03_Source/dist` to https://gittenssexton.github.io/School-Schedule/ on every push to `main` (tests must pass first). Everything on `main` is therefore public at once: never put real names or school records in fixtures or seed data. Account sync is off there; data stays in each visitor's browser.
+
 ### Publishing as a claude.ai artifact
 The owner keeps one private artifact running this build; its link is in the owner's notes, not in this public repo.
 1. Run `npm run build` in `03_Source/`. It produces `dist/` with relative asset paths (`base: './'`).
